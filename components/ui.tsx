@@ -1,0 +1,284 @@
+import { CSSProperties, ReactNode } from 'react';
+
+/* ── Card ── */
+export function Card({ children, style }: { children: ReactNode; style?: CSSProperties }) {
+  return (
+    <div style={{
+      background: 'var(--bg2)', border: '1px solid var(--border)',
+      borderRadius: 'var(--radius-lg)', overflow: 'hidden',
+      boxShadow: '0 4px 20px rgba(0, 0, 0, 0.02)', ...style,
+    }}>
+      {children}
+    </div>
+  );
+}
+
+export function CardHead({ title, right }: { title: string; right?: ReactNode }) {
+  return (
+    <div style={{ padding: '20px 24px 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+      <div style={{ fontSize: 11, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '1.5px', color: 'var(--text3)' }}>
+        {title}
+      </div>
+      {right}
+    </div>
+  );
+}
+
+export function CardBody({ children, style }: { children: ReactNode; style?: CSSProperties }) {
+  return <div style={{ padding: '20px 24px', ...style }}>{children}</div>;
+}
+
+/* ── Button ── */
+type BtnVariant = 'gold' | 'green' | 'red' | 'ghost';
+const btnStyles: Record<BtnVariant, CSSProperties> = {
+  gold:  { background: 'linear-gradient(135deg, var(--gold), var(--gold-light))', color: '#ffffff', borderColor: 'var(--gold)', boxShadow: '0 4px 16px rgba(179,127,26,0.25)' },
+  green: { background: 'var(--green-dim)', color: 'var(--green)', borderColor: 'rgba(37,125,83,0.18)' },
+  red:   { background: 'var(--red-dim)',   color: 'var(--red)',   borderColor: 'rgba(201,59,59,0.18)' },
+  ghost: { background: 'var(--bg2)',       color: 'var(--text2)', borderColor: 'var(--border)' },
+};
+
+interface ButtonProps {
+  children: ReactNode;
+  variant?: BtnVariant;
+  size?: 'sm' | 'md';
+  onClick?: () => void;
+  type?: 'button' | 'submit';
+  fullWidth?: boolean;
+  disabled?: boolean;
+  style?: CSSProperties;
+  id?: string;
+}
+export function Button({ children, variant = 'ghost', size = 'md', onClick, type = 'button', fullWidth, disabled, style, id }: ButtonProps) {
+  return (
+    <button
+      id={id}
+      type={type}
+      onClick={onClick}
+      disabled={disabled}
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: 7,
+        padding: size === 'sm' ? '6px 12px' : '9px 18px',
+        borderRadius: 8, fontSize: size === 'sm' ? 12 : 13,
+        fontFamily: "'DM Sans', sans-serif", fontWeight: 500,
+        cursor: disabled ? 'not-allowed' : 'pointer', border: '1px solid transparent',
+        opacity: disabled ? 0.6 : 1,
+        whiteSpace: 'nowrap', transition: 'all 0.18s',
+        width: fullWidth ? '100%' : undefined,
+        justifyContent: fullWidth ? 'center' : undefined,
+        ...btnStyles[variant], ...style,
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+/* ── Pill / Badge ── */
+type PillVariant = 'ok' | 'low' | 'out' | 'in' | 'outscan';
+const pillStyles: Record<PillVariant, CSSProperties> = {
+  ok:      { background: 'var(--green-dim)', color: 'var(--green)' },
+  low:     { background: 'var(--amber-dim)', color: 'var(--amber)' },
+  out:     { background: 'var(--red-dim)',   color: 'var(--red)' },
+  in:      { background: 'rgba(61,158,114,0.1)', color: 'var(--green)', border: '1px solid rgba(61,158,114,0.2)' },
+  outscan: { background: 'var(--red-dim)',   color: 'var(--red)', border: '1px solid rgba(217,79,79,0.2)' },
+};
+const pillDots: Record<PillVariant, string> = {
+  ok: 'var(--green)', low: 'var(--amber)', out: 'var(--red)', in: 'var(--green)', outscan: 'var(--red)',
+};
+
+export function Pill({ variant, children }: { variant: PillVariant; children: ReactNode }) {
+  return (
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', gap: 4,
+      padding: '3px 9px', borderRadius: 100, fontSize: 11, fontWeight: 500,
+      ...pillStyles[variant],
+    }}>
+      <span style={{ width: 5, height: 5, borderRadius: '50%', background: pillDots[variant], flexShrink: 0 }} />
+      {children}
+    </span>
+  );
+}
+
+/* ── Stat Card ── */
+export function StatCard({
+  icon, value, label, trend, accentColor = 'var(--gold)', valueColor,
+}: {
+  icon: string; value: string | number; label: string; trend?: string; accentColor?: string; valueColor?: string;
+}) {
+  return (
+    <div style={{
+      background: 'var(--bg2)', border: '1px solid var(--border)',
+      borderRadius: 'var(--radius-lg)', padding: '22px 24px',
+      position: 'relative', overflow: 'hidden',
+      boxShadow: '0 4px 20px rgba(0, 0, 0, 0.02)',
+    }}>
+      <div style={{ width: 36, height: 36, borderRadius: 8, background: `color-mix(in srgb, ${accentColor} 12%, transparent)`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17, marginBottom: 14 }}>
+        {icon}
+      </div>
+      <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 38, letterSpacing: 1, lineHeight: 1, color: valueColor || 'var(--text)' }}>
+        {value}
+      </div>
+      <div style={{ fontSize: 12, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: 1, marginTop: 4 }}>{label}</div>
+      {trend && <div style={{ fontSize: 11, marginTop: 8, color: 'var(--text3)' }}>{trend}</div>}
+    </div>
+  );
+}
+
+/* ── Form Field ── */
+export function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div style={{ marginBottom: 14 }}>
+      <label style={{ display: 'block', fontSize: 11, fontWeight: 500, textTransform: 'uppercase', letterSpacing: 1, color: 'var(--text3)', marginBottom: 6 }}>
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+const inputStyle: CSSProperties = {
+  width: '100%', padding: '10px 14px',
+  background: 'var(--bg3)', border: '1px solid var(--border)',
+  borderRadius: 8, color: 'var(--text)',
+  fontFamily: "'DM Sans', sans-serif", fontSize: 14,
+  outline: 'none',
+};
+
+export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
+  return <input {...props} style={{ ...inputStyle, ...props.style }} />;
+}
+
+export function Select({ children, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <select {...props} style={{ ...inputStyle, appearance: 'none', ...props.style }}>
+      {children}
+    </select>
+  );
+}
+
+/* ── Page Header ── */
+export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
+  return (
+    <div style={{ marginBottom: 28, display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 14 }}>
+      <div>
+        <h1 style={{
+          fontFamily: "'Bebas Neue', sans-serif", fontSize: 42, letterSpacing: 1.5,
+          background: 'linear-gradient(135deg, var(--text) 40%, var(--gold-light))',
+          WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
+          backgroundClip: 'text', lineHeight: 1,
+        }}>
+          {title}
+        </h1>
+        {subtitle && <p style={{ fontSize: 13.5, color: 'var(--text2)', marginTop: 6 }}>{subtitle}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+/* ── Table ── */
+export function Table({ headers, children, emptyMessage }: { headers: string[]; children: ReactNode; emptyMessage?: string }) {
+  return (
+    <div style={{ overflowX: 'auto' }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5 }}>
+        <thead>
+          <tr>
+            {headers.map(h => (
+              <th key={h} style={{
+                padding: '10px 16px', textAlign: 'left',
+                fontSize: 10.5, fontWeight: 500, textTransform: 'uppercase',
+                letterSpacing: 1.2, color: 'var(--text3)',
+                borderBottom: '1px solid var(--border)',
+                background: 'rgba(255,255,255,0.02)',
+              }}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+export const tdStyle: CSSProperties = { padding: '12px 16px', borderBottom: '1px solid var(--border)', verticalAlign: 'middle' };
+export const tdMonoStyle: CSSProperties = { ...tdStyle, fontFamily: "'DM Mono', monospace", fontSize: 12.5, color: 'var(--text2)' };
+
+/* ── Gold Divider ── */
+export function GoldLine() {
+  return <div style={{ height: 1, background: 'linear-gradient(90deg, transparent, var(--gold), transparent)', margin: '24px 0', opacity: 0.4 }} />;
+}
+
+/* ── Stock mini bar ── */
+export function MiniBar({ qty, max = 20 }: { qty: number; max?: number }) {
+  const pct = Math.min(100, (qty / max) * 100);
+  const col = qty === 0 ? 'var(--red)' : qty <= 5 ? 'var(--amber)' : 'var(--green)';
+  return (
+    <span style={{ display: 'inline-block', width: 60, height: 3, background: 'var(--bg4)', borderRadius: 100, overflow: 'hidden', verticalAlign: 'middle', marginLeft: 6 }}>
+      <span style={{ display: 'block', height: '100%', width: `${pct}%`, background: col, borderRadius: 100 }} />
+    </span>
+  );
+}
+
+/* ── Low Stock Notification Item ── */
+export function NotifItem({ name, qty, lowThresh }: { name: string; qty: number; lowThresh: number }) {
+  const critical = qty === 0;
+  const pct = Math.min(100, (qty / lowThresh) * 100);
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, padding: '14px 0', borderBottom: '1px solid var(--border)' }}>
+      <div style={{
+        width: 38, height: 38, borderRadius: 10, flexShrink: 0,
+        display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17,
+        background: critical ? 'var(--red-dim)' : 'var(--amber-dim)',
+      }}>
+        {critical ? '✕' : '!'}
+      </div>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 13.5, fontWeight: 500, marginBottom: 3 }}>{name}</div>
+        <div style={{ fontSize: 12, color: 'var(--text3)' }}>
+          {critical ? 'Out of stock' : `${qty} units remaining`} · Threshold: {lowThresh}
+        </div>
+        <div style={{ height: 3, background: 'var(--bg4)', borderRadius: 100, marginTop: 6, overflow: 'hidden' }}>
+          <div style={{ height: '100%', width: `${pct}%`, background: critical ? 'var(--red)' : 'var(--amber)', borderRadius: 100 }} />
+        </div>
+      </div>
+      <Pill variant={critical ? 'out' : 'low'}>{critical ? 'Critical' : 'Low'}</Pill>
+    </div>
+  );
+}
+
+/* ── Scan Zone ── */
+export function ScanZone({ label, sublabel, onClick }: { label: string; sublabel: string; onClick: () => void }) {
+  return (
+    <div
+      onClick={onClick}
+      style={{
+        border: '2px dashed var(--border2)', borderRadius: 'var(--radius)',
+        padding: 36, textAlign: 'center', cursor: 'pointer',
+        transition: 'all 0.2s', marginBottom: 16,
+        background: 'var(--glass)',
+      }}
+      onMouseEnter={e => {
+        (e.currentTarget as HTMLDivElement).style.borderColor = 'var(--gold)';
+        (e.currentTarget as HTMLDivElement).style.background = 'var(--gold-dim2)';
+      }}
+      onMouseLeave={e => {
+        (e.currentTarget as HTMLDivElement).style.borderColor = 'var(--border2)';
+        (e.currentTarget as HTMLDivElement).style.background = 'var(--glass)';
+      }}
+    >
+      <span style={{ fontSize: 38, color: 'var(--text3)', display: 'block', marginBottom: 10 }}>⊙</span>
+      <div style={{ fontSize: 13, color: 'var(--text3)' }}>{label}</div>
+      <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4, fontFamily: "'DM Mono', monospace" }}>{sublabel}</div>
+    </div>
+  );
+}
+
+/* ── Empty State ── */
+export function EmptyState({ icon = '◈', message }: { icon?: string; message: string }) {
+  return (
+    <div style={{ textAlign: 'center', padding: '48px 24px', color: 'var(--text3)', fontSize: 13 }}>
+      <div style={{ fontSize: 36, marginBottom: 10, opacity: 0.4 }}>{icon}</div>
+      {message}
+    </div>
+  );
+}

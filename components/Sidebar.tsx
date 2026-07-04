@@ -1,0 +1,115 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useStore } from '@/context/StoreContext';
+
+const navItems = [
+  { href: '/', label: 'Dashboard', icon: '⊞' },
+  { href: '/products', label: 'Products', icon: '◈' },
+  { href: '/scan', label: 'Scan Center', icon: '⊙' },
+  { href: '/audit', label: 'Audit Logs', icon: '≋', badge: true },
+  { href: '/admin', label: 'Admin', icon: '⚙' },
+];
+
+export default function Sidebar() {
+  const pathname = usePathname();
+  const { lowProducts, isSidebarOpen, setIsSidebarOpen } = useStore();
+
+  return (
+    <>
+      <div
+        className={`sidebar-backdrop ${isSidebarOpen ? 'show' : ''}`}
+        onClick={() => setIsSidebarOpen(false)}
+      />
+      <aside className={`app-sidebar ${isSidebarOpen ? 'open' : ''}`}>
+        {/* Logo */}
+        <div style={{ padding: '28px 24px 20px', borderBottom: '1px solid var(--border)' }}>
+          <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 28, letterSpacing: 2, color: 'var(--gold-light)', lineHeight: 1 }}>
+            AG
+          </div>
+          <div style={{ fontSize: 10, letterSpacing: 3, textTransform: 'uppercase', color: 'var(--text3)', marginTop: 4 }}>
+            Enterprises
+          </div>
+        </div>
+
+        {/* Nav */}
+        <nav style={{ padding: '16px 12px', flex: 1 }}>
+          <div style={{ fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--text3)', padding: '8px 12px', marginBottom: 4 }}>
+            Main
+          </div>
+          {navItems.slice(0, 2).map(item => (
+            <NavLink key={item.href} item={item} active={pathname === item.href} badgeCount={0} />
+          ))}
+
+          <div style={{ fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--text3)', padding: '8px 12px', marginBottom: 4, marginTop: 16 }}>
+            Operations
+          </div>
+          {navItems.slice(2, 4).map(item => (
+            <NavLink key={item.href} item={item} active={pathname === item.href} badgeCount={item.badge ? lowProducts.length : 0} />
+          ))}
+
+          <div style={{ fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--text3)', padding: '8px 12px', marginBottom: 4, marginTop: 16 }}>
+            System
+          </div>
+          {navItems.slice(4).map(item => (
+            <NavLink key={item.href} item={item} active={pathname === item.href} badgeCount={0} />
+          ))}
+        </nav>
+
+        {/* Footer */}
+        <div style={{ padding: '16px 12px', borderTop: '1px solid var(--border)' }}>
+          <div style={{
+            display: 'flex', alignItems: 'center', gap: 10,
+            padding: '10px 12px', borderRadius: 8,
+            background: 'var(--glass)', border: '1px solid var(--glass-border)',
+          }}>
+            <div style={{
+              width: 32, height: 32, borderRadius: '50%',
+              background: 'linear-gradient(135deg, var(--gold), var(--amber))',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: 12, fontWeight: 500, color: '#0e0e0f', flexShrink: 0,
+            }}>A</div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 12.5, fontWeight: 500 }}>Admin</div>
+              <div style={{ fontSize: 11, color: 'var(--text3)' }}>Administrator</div>
+            </div>
+            <button
+              onClick={() => confirm('Logout from AG Enterprises?')}
+              style={{ background: 'none', border: 'none', color: 'var(--text3)', cursor: 'pointer', fontSize: 15, transition: 'color 0.18s' }}
+              title="Logout"
+            >⎋</button>
+          </div>
+        </div>
+      </aside>
+    </>
+  );
+}
+
+function NavLink({ item, active, badgeCount }: { item: typeof navItems[0]; active: boolean; badgeCount: number }) {
+  return (
+    <Link href={item.href} style={{ textDecoration: 'none' }}>
+      <div style={{
+        display: 'flex', alignItems: 'center', gap: 10,
+        padding: '10px 12px', borderRadius: 8,
+        fontSize: 13.5, fontWeight: 500,
+        color: active ? 'var(--gold)' : 'var(--text2)',
+        background: active ? 'var(--gold-dim)' : 'transparent',
+        border: active ? '1px solid rgba(179, 127, 26, 0.15)' : '1px solid transparent',
+        marginBottom: 2, cursor: 'pointer', transition: 'all 0.18s',
+      }}>
+        <span style={{ fontSize: 17, width: 20, textAlign: 'center', color: active ? 'var(--gold)' : undefined }}>
+          {item.icon}
+        </span>
+        {item.label}
+        {badgeCount > 0 && (
+          <span style={{
+            marginLeft: 'auto', background: 'var(--red)', color: '#fff',
+            fontSize: 10, fontWeight: 500, padding: '2px 6px',
+            borderRadius: 100, fontFamily: "'DM Mono', monospace",
+          }}>{badgeCount}</span>
+        )}
+      </div>
+    </Link>
+  );
+}

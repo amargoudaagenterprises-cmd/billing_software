@@ -1,0 +1,182 @@
+'use client';
+
+import React, { createContext, useContext, useState, useCallback, ReactNode, useEffect } from 'react';
+import { Product, ScanLogEntry, ToastState, ToastType } from '@/types';
+
+const LOW_THRESH = 5;
+
+interface StoreContextValue {
+  products: Product[];
+  scanLog: ScanLogEntry[];
+  toast: ToastState;
+  lowThresh: number;
+  isLoading: boolean;
+  addProduct: (name: string, price: number, qty: number) => Promise<Product | null>;
+  updateProductQty: (id: string, qty: number) => Promise<void>;
+  updateProduct: (id: string, name: string, price: number, qty: number) => Promise<void>;
+  deleteProduct: (id: string) => Promise<void>;
+  doInscan: (productId: string, qty: number) => Promise<void>;
+  doOutscan: (productId: string, qty: number, customer: string) => Promise<{ product: Product; qty: number; customer: string } | null>;
+  showToast: (message: string, type?: ToastType) => void;
+  lowProducts: Product[];
+  isSidebarOpen: boolean;
+  setIsSidebarOpen: (open: boolean) => void;
+}
+
+const StoreContext = createContext<StoreContextValue | null>(null);
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [scanLog, setScanLog] = useState<ScanLogEntry[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [toast, setToast] = useState<ToastState>({ message: '', type: 'success', visible: false });
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        const [prodRes, scanRes] = await Promise.all([
+          fetch('/api/products'),
+          fetch('/api/scan')
+        ]);
+        if (prodRes.ok) setProducts(await prodRes.json());
+        if (scanRes.ok) {
+          const logs = await scanRes.json();
+          setScanLog(logs.map((l: any) => ({ ...l, time: new Date(l.time) })));
+        }
+      } catch (e) {
+        console.error('Failed to fetch initial data', e);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    fetchData();
+  }, []);
+
+  const showToast = useCallback((message: string, type: ToastType = 'success') => {
+    setToast({ message, type, visible: true });
+    setTimeout(() => setToast(t => ({ ...t, visible: false })), 2800);
+  }, []);
+
+  const addProduct = useCallback(async (name: string, price: number, qty: number): Promise<Product | null> => {
+    try {
+      const res = await fetch('/api/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, price, qty })
+      });
+      if (res.ok) {
+        const p = await res.json();
+        setProducts(prev => [p, ...prev]);
+        return p;
+      }
+      return null;
+    } catch (e) {
+      console.error(e);
+      return null;
+    }
+  }, []);
+
+  const updateProductQty = useCallback(async (id: string, qty: number) => {
+    try {
+      const res = await fetch(`/api/products/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ qty })
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        setProducts(prev => prev.map(p => p.id === id ? updated : p));
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, []);
+
+  const updateProduct = useCallback(async (id: string, name: string, price: number, qty: number) => {
+    try {
+      const res = await fetch(`/api/products/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, price, qty })
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        setProducts(prev => prev.map(p => p.id === id ? updated : p));
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, []);
+
+  const deleteProduct = useCallback(async (id: string) => {
+    try {
+      const res = await fetch(`/api/products/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        setProducts(prev => prev.filter(p => p.id !== id));
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, []);
+
+  const doInscan = useCallback(async (productId: string, qty: number) => {
+    try {
+      const res = await fetch('/api/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId, type: 'in', qty })
+      });
+      if (res.ok) {
+        const { product, log } = await res.json();
+        setProducts(prev => prev.map(p => p.id === productId ? product : p));
+        setScanLog(prev => [{ ...log, time: new Date(log.time) }, ...prev]);
+      } else {
+        throw new Error('Inscan failed');
+      }
+    } catch (e) {
+      console.error(e);
+      throw e;
+    }
+  }, []);
+
+  const doOutscan = useCallback(async (productId: string, qty: number, customer: string) => {
+    try {
+      const res = await fetch('/api/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId, type: 'out', qty, customer })
+      });
+      if (res.ok) {
+        const { product, log } = await res.json();
+        setProducts(prev => prev.map(p => p.id === productId ? product : p));
+        setScanLog(prev => [{ ...log, time: new Date(log.time) }, ...prev]);
+        return { product, qty, customer };
+      } else {
+        throw new Error('Outscan failed');
+      }
+    } catch (e) {
+      console.error(e);
+      throw e;
+    }
+  }, []);
+
+  const lowProducts = products.filter(p => p.qty <= LOW_THRESH);
+
+  return (
+    <StoreContext.Provider value={{
+      products, scanLog, toast, lowThresh: LOW_THRESH, isLoading,
+      addProduct, updateProductQty, updateProduct, deleteProduct,
+      doInscan, doOutscan, showToast, lowProducts,
+      isSidebarOpen, setIsSidebarOpen,
+    }}>
+      {children}
+    </StoreContext.Provider>
+  );
+}
+
+export function useStore() {
+  const ctx = useContext(StoreContext);
+  if (!ctx) throw new Error('useStore must be used inside StoreProvider');
+  return ctx;
+}

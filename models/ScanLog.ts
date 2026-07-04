@@ -1,0 +1,19 @@
+import mongoose, { Schema, Document } from 'mongoose';
+
+export interface IScanLog extends Document {
+  time: Date;
+  product: string;
+  type: 'in' | 'out';
+  qty: number;
+  customer: string;
+}
+
+const ScanLogSchema: Schema = new Schema({
+  time: { type: Date, default: Date.now },
+  product: { type: String, required: true },
+  type: { type: String, enum: ['in', 'out'], required: true },
+  qty: { type: Number, required: true },
+  customer: { type: String, required: true },
+});
+
+export default mongoose.models.ScanLog || mongoose.model<IScanLog>('ScanLog', ScanLogSchema);
