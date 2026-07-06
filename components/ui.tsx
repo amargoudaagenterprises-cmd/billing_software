@@ -51,6 +51,7 @@ interface ButtonProps {
 export function Button({ children, variant = 'ghost', size = 'md', onClick, type = 'button', fullWidth, disabled, style, id }: ButtonProps) {
   return (
     <button
+      suppressHydrationWarning
       id={id}
       type={type}
       onClick={onClick}
@@ -145,12 +146,12 @@ const inputStyle: CSSProperties = {
 };
 
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} style={{ ...inputStyle, ...props.style }} />;
+  return <input suppressHydrationWarning {...props} style={{ ...inputStyle, ...props.style }} />;
 }
 
 export function Select({ children, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select {...props} style={{ ...inputStyle, appearance: 'none', ...props.style }}>
+    <select suppressHydrationWarning {...props} style={{ ...inputStyle, appearance: 'none', ...props.style }}>
       {children}
     </select>
   );

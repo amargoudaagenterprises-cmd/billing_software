@@ -4,12 +4,22 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useStore } from '@/context/StoreContext';
 
+import { 
+  MdOutlineDashboardCustomize, 
+  MdOutlineInventory2, 
+  MdOutlineReceiptLong, 
+  MdOutlineQrCodeScanner, 
+  MdOutlineFactCheck, 
+  MdOutlineSettings 
+} from "react-icons/md";
+
 const navItems = [
-  { href: '/', label: 'Dashboard', icon: '⊞' },
-  { href: '/products', label: 'Products', icon: '◈' },
-  { href: '/scan', label: 'Scan Center', icon: '⊙' },
-  { href: '/audit', label: 'Audit Logs', icon: '≋', badge: true },
-  { href: '/admin', label: 'Admin', icon: '⚙' },
+  { href: '/', label: 'Dashboard', icon: <MdOutlineDashboardCustomize /> },
+  { href: '/products', label: 'Products', icon: <MdOutlineInventory2 /> },
+  { href: '/orders', label: 'Orders', icon: <MdOutlineReceiptLong /> },
+  { href: '/scan', label: 'Scan Center', icon: <MdOutlineQrCodeScanner /> },
+  { href: '/audit', label: 'Audit Logs', icon: <MdOutlineFactCheck />, badge: true },
+  { href: '/admin', label: 'Admin', icon: <MdOutlineSettings /> },
 ];
 
 export default function Sidebar() {
@@ -25,7 +35,7 @@ export default function Sidebar() {
       <aside className={`app-sidebar ${isSidebarOpen ? 'open' : ''}`}>
         {/* Logo */}
         <div style={{ padding: '28px 24px 20px', borderBottom: '1px solid var(--border)' }}>
-          <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 28, letterSpacing: 2, color: 'var(--gold-light)', lineHeight: 1 }}>
+          <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 28, letterSpacing: 2, color: 'var(--primary)', lineHeight: 1 }}>
             AG
           </div>
           <div style={{ fontSize: 10, letterSpacing: 3, textTransform: 'uppercase', color: 'var(--text3)', marginTop: 4 }}>
@@ -38,21 +48,21 @@ export default function Sidebar() {
           <div style={{ fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--text3)', padding: '8px 12px', marginBottom: 4 }}>
             Main
           </div>
-          {navItems.slice(0, 2).map(item => (
+          {navItems.slice(0, 3).map(item => (
             <NavLink key={item.href} item={item} active={pathname === item.href} badgeCount={0} />
           ))}
 
           <div style={{ fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--text3)', padding: '8px 12px', marginBottom: 4, marginTop: 16 }}>
             Operations
           </div>
-          {navItems.slice(2, 4).map(item => (
+          {navItems.slice(3, 5).map(item => (
             <NavLink key={item.href} item={item} active={pathname === item.href} badgeCount={item.badge ? lowProducts.length : 0} />
           ))}
 
           <div style={{ fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--text3)', padding: '8px 12px', marginBottom: 4, marginTop: 16 }}>
             System
           </div>
-          {navItems.slice(4).map(item => (
+          {navItems.slice(5).map(item => (
             <NavLink key={item.href} item={item} active={pathname === item.href} badgeCount={0} />
           ))}
         </nav>
@@ -66,9 +76,9 @@ export default function Sidebar() {
           }}>
             <div style={{
               width: 32, height: 32, borderRadius: '50%',
-              background: 'linear-gradient(135deg, var(--gold), var(--amber))',
+              background: 'linear-gradient(135deg, var(--primary-light), var(--primary))',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: 12, fontWeight: 500, color: '#0e0e0f', flexShrink: 0,
+              fontSize: 12, fontWeight: 500, color: '#fff', flexShrink: 0,
             }}>A</div>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 12.5, fontWeight: 500 }}>Admin</div>
@@ -93,12 +103,12 @@ function NavLink({ item, active, badgeCount }: { item: typeof navItems[0]; activ
         display: 'flex', alignItems: 'center', gap: 10,
         padding: '10px 12px', borderRadius: 8,
         fontSize: 13.5, fontWeight: 500,
-        color: active ? 'var(--gold)' : 'var(--text2)',
-        background: active ? 'var(--gold-dim)' : 'transparent',
-        border: active ? '1px solid rgba(179, 127, 26, 0.15)' : '1px solid transparent',
+        color: active ? 'var(--primary)' : 'var(--text2)',
+        background: active ? 'var(--primary-dim)' : 'transparent',
+        border: active ? '1px solid var(--primary-dim)' : '1px solid transparent',
         marginBottom: 2, cursor: 'pointer', transition: 'all 0.18s',
       }}>
-        <span style={{ fontSize: 17, width: 20, textAlign: 'center', color: active ? 'var(--gold)' : undefined }}>
+        <span style={{ fontSize: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', width: 22, color: active ? 'var(--primary)' : undefined }}>
           {item.icon}
         </span>
         {item.label}

@@ -14,12 +14,12 @@ export default function Toast() {
   if (!toast.visible) return null;
   const c = colors[toast.type];
   return (
-    <div className="animate-slide-in" style={{
-      position: 'fixed', bottom: 28, right: 28,
-      padding: '12px 20px', borderRadius: 10,
-      fontSize: 13, fontWeight: 500, zIndex: 9999,
+    <div key={toast.id} className={`toast-container animate-${toast.type}-wave`} style={{
+      position: 'fixed', top: 32, right: 32,
+      padding: '14px 24px', borderRadius: 12,
+      fontSize: 14, fontWeight: 600, zIndex: 9999,
       backdropFilter: 'blur(10px)', border: `1px solid ${c.border}`,
-      background: c.bg, color: c.color, maxWidth: 320,
+      background: c.bg, color: c.color, maxWidth: 360,
     }}>
       {toast.message}
     </div>

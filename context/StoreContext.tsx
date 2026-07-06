@@ -54,8 +54,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const showToast = useCallback((message: string, type: ToastType = 'success') => {
-    setToast({ message, type, visible: true });
-    setTimeout(() => setToast(t => ({ ...t, visible: false })), 2800);
+    const id = Date.now();
+    setToast({ message, type, visible: true, id });
+    setTimeout(() => setToast(t => (t.id === id ? { ...t, visible: false } : t)), 2800);
   }, []);
 
   const addProduct = useCallback(async (name: string, price: number, qty: number): Promise<Product | null> => {
