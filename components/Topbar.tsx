@@ -22,12 +22,15 @@ export default function Topbar() {
   const { isSidebarOpen, setIsSidebarOpen, showToast } = useStore();
 
   return (
-    <div style={{
-      height: 56, display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-      padding: '0 32px', borderBottom: '1px solid var(--border)',
-      background: 'rgba(255, 255, 255, 0.85)', backdropFilter: 'blur(16px)',
-      position: 'sticky', top: 0, zIndex: 50,
-    }}>
+    <div 
+      className="topbar-container"
+      style={{
+        width: '100%', height: 56, display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        padding: '0 32px', borderBottom: '1px solid var(--border)',
+        background: 'rgba(255, 255, 255, 0.85)', backdropFilter: 'blur(16px)',
+        position: 'sticky', top: 0, zIndex: 50,
+      }}
+    >
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <button
           onClick={() => setIsSidebarOpen(!isSidebarOpen)}

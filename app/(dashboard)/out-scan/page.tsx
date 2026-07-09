@@ -254,7 +254,7 @@ export default function OutScanPage() {
             {bill && (
               <div id="print-bill-area" className="animate-fade-up">
                 <div className="generated-bill-title" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, color: 'var(--text3)', marginBottom: 8 }}>Generated Bill Preview</div>
-                <div style={{ background: '#fff', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '40px', color: '#000', boxShadow: '0 8px 30px rgba(0,0,0,0.04)', fontFamily: "'DM Sans', sans-serif" }}>
+                <div style={{ background: '#fff', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '40px', color: '#000', boxShadow: '0 8px 30px rgba(0,0,0,0.04)', fontFamily: "'DM Sans', sans-serif", overflowX: 'auto' }}>
                   
                   {/* Company Header */}
                   <div style={{ display: 'flex', alignItems: 'center', marginBottom: 20 }}>
@@ -279,7 +279,8 @@ export default function OutScanPage() {
 
                   {/* Table */}
                   <div style={{ borderTop: '2px solid #eee', borderBottom: '2px solid #eee', marginBottom: 20 }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <div className="table-responsive-wrapper">
+                    <table style={{ width: '100%', borderCollapse: 'collapse', whiteSpace: 'nowrap' }}>
                       <thead>
                         <tr>
                           <th style={{ padding: '12px 0', textAlign: 'left', fontSize: 13, fontWeight: 700, color: '#000' }}>Description</th>
@@ -297,6 +298,7 @@ export default function OutScanPage() {
                         </tr>
                       </tbody>
                     </table>
+                  </div>
                   </div>
 
                   {/* Totals */}

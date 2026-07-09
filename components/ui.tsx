@@ -104,7 +104,7 @@ export function Pill({ variant, children }: { variant: PillVariant; children: Re
 export function StatCard({
   icon, value, label, trend, accentColor = 'var(--gold)', valueColor,
 }: {
-  icon: string; value: string | number; label: string; trend?: string; accentColor?: string; valueColor?: string;
+  icon: ReactNode; value: string | number; label: string; trend?: string; accentColor?: string; valueColor?: string;
 }) {
   return (
     <div style={{
@@ -180,7 +180,7 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
 /* ── Table ── */
 export function Table({ headers, children, emptyMessage }: { headers: string[]; children: ReactNode; emptyMessage?: string }) {
   return (
-    <div style={{ overflowX: 'auto' }}>
+    <div className="table-responsive-wrapper">
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5 }}>
         <thead>
           <tr>
@@ -191,6 +191,7 @@ export function Table({ headers, children, emptyMessage }: { headers: string[]; 
                 letterSpacing: 1.2, color: 'var(--text3)',
                 borderBottom: '1px solid var(--border)',
                 background: 'rgba(255,255,255,0.02)',
+                whiteSpace: 'nowrap'
               }}>{h}</th>
             ))}
           </tr>
@@ -201,8 +202,8 @@ export function Table({ headers, children, emptyMessage }: { headers: string[]; 
   );
 }
 
-export const tdStyle: CSSProperties = { padding: '12px 16px', borderBottom: '1px solid var(--border)', verticalAlign: 'middle' };
-export const tdMonoStyle: CSSProperties = { ...tdStyle, fontFamily: "'DM Mono', monospace", fontSize: 12.5, color: 'var(--text2)' };
+export const tdStyle: CSSProperties = { padding: '12px 16px', borderBottom: '1px solid var(--border)', verticalAlign: 'middle', whiteSpace: 'nowrap' };
+export const tdMonoStyle: CSSProperties = { ...tdStyle, fontFamily: "'DM Mono', monospace", fontSize: 12.5, color: 'var(--text2)', whiteSpace: 'nowrap' };
 
 /* ── Gold Divider ── */
 export function GoldLine() {
@@ -275,10 +276,11 @@ export function ScanZone({ label, sublabel, onClick }: { label: string; sublabel
 }
 
 /* ── Empty State ── */
-export function EmptyState({ icon = '◈', message }: { icon?: string; message: string }) {
+export function EmptyState({ icon, message }: { icon?: ReactNode; message: string }) {
+  const displayIcon = icon || '◈';
   return (
     <div style={{ textAlign: 'center', padding: '48px 24px', color: 'var(--text3)', fontSize: 13 }}>
-      <div style={{ fontSize: 36, marginBottom: 10, opacity: 0.4 }}>{icon}</div>
+      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10, opacity: 0.4, fontSize: 36 }}>{displayIcon}</div>
       {message}
     </div>
   );

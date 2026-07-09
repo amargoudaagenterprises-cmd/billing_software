@@ -3,6 +3,7 @@
 import { useStore } from '@/context/StoreContext';
 import { StatCard, Card, CardHead, CardBody, NotifItem, Table, Pill, EmptyState, PageHeader, Button, tdStyle, tdMonoStyle } from '@/components/ui';
 import Link from 'next/link';
+import { Package, IndianRupee, AlertTriangle, TrendingUp, Box, ArrowDownToLine, ArrowUpFromLine, FileWarning, CheckCircle } from 'lucide-react';
 
 export default function DashboardPage() {
   const { products, scanLog, lowProducts, lowThresh } = useStore();
@@ -18,12 +19,12 @@ export default function DashboardPage() {
       <PageHeader title="Dashboard" subtitle="Live overview of your Asian Paints inventory — AG Enterprises" />
 
       <div className="stats-grid">
-        <StatCard icon="◈" value={products.length} label="Total SKUs" trend="Product variations" />
-        <StatCard icon="📦" value={totalStock.toLocaleString('en-IN')} label="Total Stock" trend="Physical units" accentColor="var(--text2)" />
-        <StatCard icon="₹" value={`₹${(totalValue / 1000).toFixed(1)}k`} label="Inventory Value" trend="Capital in stock" accentColor="var(--gold-light)" />
-        <StatCard icon="⚠" value={lowCount + outCount} label="Low / Out" trend={`${outCount} completely out`} accentColor="var(--red)" valueColor="var(--red)" />
-        <StatCard icon="↑" value={totalSold} label="Units Sold" trend="Total dispatched" accentColor="var(--text2)" />
-        <StatCard icon="💰" value={`₹${totalRevenue.toLocaleString('en-IN')}`} label="Total Revenue" trend="Generated income" accentColor="var(--green)" valueColor="var(--green)" />
+        <StatCard icon={<Box size={22} />} value={products.length} label="Total SKUs" trend="Product variations" />
+        <StatCard icon={<Package size={22} />} value={totalStock.toLocaleString('en-IN')} label="Total Stock" trend="Physical units" accentColor="var(--text2)" />
+        <StatCard icon={<IndianRupee size={22} />} value={`₹${(totalValue / 1000).toFixed(1)}k`} label="Inventory Value" trend="Capital in stock" accentColor="var(--gold-light)" />
+        <StatCard icon={<AlertTriangle size={22} />} value={lowCount + outCount} label="Low / Out" trend={`${outCount} completely out`} accentColor="var(--red)" valueColor="var(--red)" />
+        <StatCard icon={<TrendingUp size={22} />} value={totalSold} label="Units Sold" trend="Total dispatched" accentColor="var(--text2)" />
+        <StatCard icon={<IndianRupee size={22} />} value={`₹${totalRevenue.toLocaleString('en-IN')}`} label="Total Revenue" trend="Generated income" accentColor="var(--green)" valueColor="var(--green)" />
       </div>
 
       <div className="two-col-grid">
@@ -31,7 +32,7 @@ export default function DashboardPage() {
           <CardHead title="⚠ Low Stock Alerts" right={<Link href="/audit" style={{ textDecoration: 'none' }}><Button variant="ghost" size="sm">View all →</Button></Link>} />
           <CardBody>
             {lowProducts.length === 0
-              ? <EmptyState icon="✓" message="All products sufficiently stocked" />
+              ? <EmptyState icon={<CheckCircle size={40} />} message="All products sufficiently stocked" />
               : lowProducts.slice(0, 5).map(p => <NotifItem key={p.id} name={p.name} qty={p.inscans} lowThresh={lowThresh} />)
             }
           </CardBody>
@@ -57,12 +58,12 @@ export default function DashboardPage() {
 
       <div className="four-col-grid">
         {[
-          { href: '/products', icon: '◈', label: 'Add Products', desc: 'Add new SKUs and generate QR codes', color: 'var(--gold)' },
-          { href: '/in-scan', icon: '▼', label: 'In-Scan', desc: 'Stock-in products into inventory', color: 'var(--blue)' },
-          { href: '/out-scan', icon: '▲', label: 'Out-Scan', desc: 'Out-scan and generate bills', color: 'var(--green)' },
-          { href: '/audit', icon: '≋', label: 'Run Audit', desc: 'End-of-month inventory reconciliation', color: 'var(--amber)' },
-        ].map(a => (
-          <Link key={a.href} href={a.href} style={{ textDecoration: 'none' }}>
+          { href: '/products', icon: <Box size={24} />, label: 'Add Products', desc: 'Add new SKUs and generate QR codes', color: 'var(--gold)' },
+          { href: '/in-scan', icon: <ArrowDownToLine size={24} />, label: 'In-Scan', desc: 'Stock-in products into inventory', color: 'var(--blue)' },
+          { href: '/out-scan', icon: <ArrowUpFromLine size={24} />, label: 'Out-Scan', desc: 'Out-scan and generate bills', color: 'var(--green)' },
+          { href: '/audit', icon: <FileWarning size={24} />, label: 'Run Audit', desc: 'End-of-month inventory reconciliation', color: 'var(--amber)' },
+        ].map((a, i) => (
+          <Link key={i} href={a.href} style={{ textDecoration: 'none' }}>
             <div style={{ background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '20px 22px', cursor: 'pointer', transition: 'border-color 0.2s' }}
               onMouseEnter={e => (e.currentTarget.style.borderColor = a.color)}
               onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--border)')}>

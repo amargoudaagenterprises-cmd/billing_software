@@ -137,7 +137,8 @@ export default function AdminPage() {
           <Card>
             <CardHead title="User Management" />
             <CardBody>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <div className="table-responsive-wrapper">
+              <table style={{ width: '100%', borderCollapse: 'collapse', whiteSpace: 'nowrap' }}>
                 <thead>
                   <tr>
                     {['User', 'Role', 'Status'].map(h => (
@@ -168,6 +169,7 @@ export default function AdminPage() {
                   ))}
                 </tbody>
               </table>
+              </div>
               {showAddUser ? (
                 <div style={{ marginTop: 16, padding: 16, border: '1px solid var(--border)', borderRadius: 8, background: 'var(--bg2)' }}>
                   <div style={{ marginBottom: 12, fontWeight: 500, fontSize: 13 }}>Create New User</div>

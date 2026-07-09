@@ -252,6 +252,7 @@ function ProductsContent() {
           <div className="animate-fade-up" style={{
             background: 'var(--bg2)', border: '1px solid var(--border2)',
             borderRadius: 20, padding: 32, width: '90%', maxWidth: 400,
+            maxHeight: '90vh', overflowY: 'auto',
             boxShadow: '0 24px 64px rgba(0,0,0,0.6)',
           }}>
             <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 26, letterSpacing: 1, marginBottom: 20, color: 'var(--gold-light)' }}>

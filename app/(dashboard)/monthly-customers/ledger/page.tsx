@@ -235,7 +235,7 @@ function CustomerLedgerContent() {
               {generatedBill && (
                 <div id="print-bill-area" className="animate-fade-up" style={{ marginTop: 24 }}>
                   <div className="generated-bill-title" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, color: 'var(--text3)', marginBottom: 8 }}>Generated Consolidated Bill</div>
-                  <div style={{ background: '#fff', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '40px', color: '#000', boxShadow: '0 8px 30px rgba(0,0,0,0.04)', fontFamily: "'DM Sans', sans-serif" }}>
+                  <div style={{ background: '#fff', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '40px', color: '#000', boxShadow: '0 8px 30px rgba(0,0,0,0.04)', fontFamily: "'DM Sans', sans-serif", overflowX: 'auto' }}>
                     <div style={{ display: 'flex', alignItems: 'center', marginBottom: 20 }}>
                       <div style={{ background: '#84cc16', color: '#fff', padding: '6px 10px', borderRadius: 4, fontWeight: 800, fontSize: 18, marginRight: 8, fontStyle: 'italic' }}>AG</div>
                       <div style={{ fontSize: 24, fontWeight: 800, color: '#3b82f6', letterSpacing: 1 }}>ENTERPRISES</div>
@@ -256,22 +256,24 @@ function CustomerLedgerContent() {
                     </div>
 
                     <div style={{ borderTop: '2px solid #eee', borderBottom: '2px solid #eee', marginBottom: 20 }}>
-                      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                        <thead>
-                          <tr>
-                            <th style={{ padding: '12px 0', textAlign: 'left', fontSize: 13, fontWeight: 700, color: '#000' }}>Description</th>
-                            <th style={{ padding: '12px 0', textAlign: 'center', fontSize: 13, fontWeight: 700, color: '#000' }}>Items</th>
-                            <th style={{ padding: '12px 0', textAlign: 'right', fontSize: 13, fontWeight: 700, color: '#000' }}>Subtotal</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <tr>
-                            <td style={{ padding: '12px 0', fontSize: 13, color: '#333' }}>{generatedBill.productName}</td>
-                            <td style={{ padding: '12px 0', textAlign: 'center', fontSize: 13, color: '#333' }}>{generatedBill.qty}</td>
-                            <td style={{ padding: '12px 0', textAlign: 'right', fontSize: 13, color: '#333' }}>{generatedBill.totalAmount.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
-                          </tr>
-                        </tbody>
-                      </table>
+                  <div className="table-responsive-wrapper">
+                    <table style={{ width: '100%', borderCollapse: 'collapse', whiteSpace: 'nowrap' }}>
+                      <thead>
+                        <tr>
+                          <th style={{ padding: '12px 0', textAlign: 'left', fontSize: 13, fontWeight: 700, color: '#000' }}>Description</th>
+                          <th style={{ padding: '12px 0', textAlign: 'center', fontSize: 13, fontWeight: 700, color: '#000' }}>Items</th>
+                          <th style={{ padding: '12px 0', textAlign: 'right', fontSize: 13, fontWeight: 700, color: '#000' }}>Subtotal</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td style={{ padding: '12px 0', fontSize: 13, color: '#333' }}>{generatedBill.productName}</td>
+                          <td style={{ padding: '12px 0', textAlign: 'center', fontSize: 13, color: '#333' }}>{generatedBill.qty}</td>
+                          <td style={{ padding: '12px 0', textAlign: 'right', fontSize: 13, color: '#333' }}>{generatedBill.totalAmount.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 60 }}>
