@@ -10,14 +10,17 @@ import {
   MdOutlineReceiptLong, 
   MdOutlineQrCodeScanner, 
   MdOutlineFactCheck, 
-  MdOutlineSettings 
+  MdOutlineSettings,
+  MdOutlineGroup
 } from "react-icons/md";
 
 const navItems = [
   { href: '/', label: 'Dashboard', icon: <MdOutlineDashboardCustomize /> },
   { href: '/products', label: 'Products', icon: <MdOutlineInventory2 /> },
   { href: '/orders', label: 'Orders', icon: <MdOutlineReceiptLong /> },
-  { href: '/scan', label: 'Scan Center', icon: <MdOutlineQrCodeScanner /> },
+  { href: '/monthly-customers', label: 'Monthly Customers', icon: <MdOutlineGroup /> },
+  { href: '/in-scan', label: 'In-Scan', icon: <MdOutlineQrCodeScanner /> },
+  { href: '/out-scan', label: 'Out-Scan', icon: <MdOutlineReceiptLong /> },
   { href: '/audit', label: 'Audit Logs', icon: <MdOutlineFactCheck />, badge: true },
   { href: '/admin', label: 'Admin', icon: <MdOutlineSettings /> },
 ];
@@ -46,7 +49,7 @@ export default function Sidebar() {
         {/* Nav */}
         <nav style={{ padding: '16px 12px', flex: 1 }}>
           <div style={{ fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--text3)', padding: '8px 12px', marginBottom: 4 }}>
-            Main
+            Management
           </div>
           {navItems.slice(0, 3).map(item => (
             <NavLink key={item.href} item={item} active={pathname === item.href} badgeCount={0} />
@@ -55,14 +58,14 @@ export default function Sidebar() {
           <div style={{ fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--text3)', padding: '8px 12px', marginBottom: 4, marginTop: 16 }}>
             Operations
           </div>
-          {navItems.slice(3, 5).map(item => (
+          {navItems.slice(3, 7).map(item => (
             <NavLink key={item.href} item={item} active={pathname === item.href} badgeCount={item.badge ? lowProducts.length : 0} />
           ))}
 
           <div style={{ fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--text3)', padding: '8px 12px', marginBottom: 4, marginTop: 16 }}>
             System
           </div>
-          {navItems.slice(5).map(item => (
+          {navItems.slice(7).map(item => (
             <NavLink key={item.href} item={item} active={pathname === item.href} badgeCount={0} />
           ))}
         </nav>

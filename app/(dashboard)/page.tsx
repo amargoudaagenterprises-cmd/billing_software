@@ -8,10 +8,10 @@ export default function DashboardPage() {
   const { products, scanLog, lowProducts, lowThresh } = useStore();
   const totalSold = products.reduce((a, p) => a + p.outscans, 0);
   const totalRevenue = products.reduce((a, p) => a + (p.outscans * p.price), 0);
-  const totalStock = products.reduce((a, p) => a + p.qty, 0);
-  const totalValue = products.reduce((a, p) => a + (p.qty * p.price), 0);
-  const lowCount = products.filter(p => p.qty > 0 && p.qty <= lowThresh).length;
-  const outCount = products.filter(p => p.qty === 0).length;
+  const totalStock = products.reduce((a, p) => a + p.inscans, 0);
+  const totalValue = products.reduce((a, p) => a + (p.inscans * p.price), 0);
+  const lowCount = products.filter(p => p.inscans > 0 && p.inscans <= lowThresh).length;
+  const outCount = products.filter(p => p.inscans === 0).length;
 
   return (
     <div className="animate-fade-up">
@@ -32,7 +32,7 @@ export default function DashboardPage() {
           <CardBody>
             {lowProducts.length === 0
               ? <EmptyState icon="✓" message="All products sufficiently stocked" />
-              : lowProducts.slice(0, 5).map(p => <NotifItem key={p.id} name={p.name} qty={p.qty} lowThresh={lowThresh} />)
+              : lowProducts.slice(0, 5).map(p => <NotifItem key={p.id} name={p.name} qty={p.inscans} lowThresh={lowThresh} />)
             }
           </CardBody>
         </Card>
@@ -55,10 +55,11 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      <div className="three-col-grid">
+      <div className="four-col-grid">
         {[
           { href: '/products', icon: '◈', label: 'Add Products', desc: 'Add new SKUs and generate QR codes', color: 'var(--gold)' },
-          { href: '/scan', icon: '⊙', label: 'Scan Center', desc: 'In-scan stock or out-scan to generate bills', color: 'var(--green)' },
+          { href: '/in-scan', icon: '▼', label: 'In-Scan', desc: 'Stock-in products into inventory', color: 'var(--blue)' },
+          { href: '/out-scan', icon: '▲', label: 'Out-Scan', desc: 'Out-scan and generate bills', color: 'var(--green)' },
           { href: '/audit', icon: '≋', label: 'Run Audit', desc: 'End-of-month inventory reconciliation', color: 'var(--amber)' },
         ].map(a => (
           <Link key={a.href} href={a.href} style={{ textDecoration: 'none' }}>

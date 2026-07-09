@@ -283,3 +283,22 @@ export function EmptyState({ icon = '◈', message }: { icon?: string; message: 
     </div>
   );
 }
+
+/* ── Pagination ── */
+export function Pagination({ currentPage, totalPages, onPageChange }: { currentPage: number; totalPages: number; onPageChange: (page: number) => void }) {
+  // Always render to show it exists, even if 1 page
+  const safeTotal = Math.max(1, totalPages);
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '16px 24px', borderTop: '1px solid var(--border)' }}>
+      <Button variant="ghost" size="sm" disabled={currentPage <= 1} onClick={() => onPageChange(currentPage - 1)}>
+        Prev
+      </Button>
+      <div style={{ fontSize: 13, color: 'var(--text2)', fontFamily: "'DM Mono', monospace" }}>
+        Page {currentPage} of {safeTotal}
+      </div>
+      <Button variant="ghost" size="sm" disabled={currentPage >= safeTotal} onClick={() => onPageChange(currentPage + 1)}>
+        Next
+      </Button>
+    </div>
+  );
+}

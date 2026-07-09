@@ -16,4 +16,5 @@ const ScanLogSchema: Schema = new Schema({
   customer: { type: String, required: true },
 });
 
-export default mongoose.models.ScanLog || mongoose.model<IScanLog>('ScanLog', ScanLogSchema);
+delete mongoose.models.ScanLog;
+export default mongoose.model<IScanLog>('ScanLog', ScanLogSchema);

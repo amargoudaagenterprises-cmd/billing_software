@@ -7,7 +7,9 @@ import { useStore } from '@/context/StoreContext';
 const labels: Record<string, string> = {
   '/': 'Dashboard',
   '/products': 'Products',
-  '/scan': 'Scan Center',
+  '/monthly-customers': 'Monthly Customers',
+  '/in-scan': 'In-Scan Center',
+  '/out-scan': 'Out-Scan Center',
   '/audit': 'Audit Logs',
   '/admin': 'Admin',
 };

@@ -7,6 +7,7 @@ export interface IOrder extends Document {
   qty: number;
   price: number;
   totalAmount: number;
+  priceType?: string;
   status: string;
   time: Date;
 }
@@ -18,8 +19,10 @@ const OrderSchema: Schema = new Schema({
   qty: { type: Number, required: true },
   price: { type: Number, required: true },
   totalAmount: { type: Number, required: true },
+  priceType: { type: String, required: false },
   status: { type: String, required: true, default: 'Paid' },
   time: { type: Date, default: Date.now },
 }, { timestamps: true });
 
-export default mongoose.models.Order || mongoose.model<IOrder>('Order', OrderSchema);
+delete mongoose.models.Order;
+export default mongoose.model<IOrder>('Order', OrderSchema);

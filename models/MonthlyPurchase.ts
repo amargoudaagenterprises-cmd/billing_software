@@ -1,0 +1,30 @@
+import mongoose, { Schema, Document } from 'mongoose';
+
+export interface IMonthlyPurchase extends Document {
+  customerId: mongoose.Types.ObjectId;
+  productId: mongoose.Types.ObjectId;
+  productName: string;
+  qty: number;
+  priceType: string;
+  price: number;
+  total: number;
+  status: 'Unpaid' | 'Paid';
+  billId?: mongoose.Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const MonthlyPurchaseSchema: Schema = new Schema({
+  customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'MonthlyCustomer', required: true },
+  productId: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },
+  productName: { type: String, required: true },
+  qty: { type: Number, required: true },
+  priceType: { type: String, required: true },
+  price: { type: Number, required: true },
+  total: { type: Number, required: true },
+  status: { type: String, enum: ['Unpaid', 'Paid'], default: 'Unpaid', required: true },
+  billId: { type: mongoose.Schema.Types.ObjectId, ref: 'Order', required: false },
+}, { timestamps: true });
+
+delete mongoose.models.MonthlyPurchase;
+export default mongoose.model<IMonthlyPurchase>('MonthlyPurchase', MonthlyPurchaseSchema);

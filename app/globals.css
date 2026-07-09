@@ -204,6 +204,13 @@ body {
   margin-top: 20px;
 }
 
+.four-col-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-top: 20px;
+}
+
 .product-form-grid {
   display: grid;
   grid-template-columns: 2fr 1fr 1fr;
@@ -224,6 +231,10 @@ body {
     grid-template-columns: repeat(2, 1fr);
     gap: 14px;
   }
+  .four-col-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
 }
 
 @media (max-width: 640px) {
@@ -232,6 +243,10 @@ body {
     gap: 12px;
   }
   .three-col-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .four-col-grid {
     grid-template-columns: 1fr;
     gap: 12px;
   }

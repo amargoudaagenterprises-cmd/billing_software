@@ -11,15 +11,15 @@ export default function AuditPage() {
   const { products, lowProducts, lowThresh, showToast } = useStore();
 
   const totalSold   = products.reduce((a, p) => a + p.outscans, 0);
-  const totalRemain = products.reduce((a, p) => a + p.qty, 0);
+  const totalRemain = products.reduce((a, p) => a + p.inscans, 0);
 
-  const stockStatus = (p: { qty: number }) => {
-    if (p.qty === 0) return <Pill variant="out">Out</Pill>;
-    if (p.qty <= lowThresh) return <Pill variant="low">Low</Pill>;
+  const stockStatus = (p: { inscans: number }) => {
+    if (p.inscans === 0) return <Pill variant="out">Out</Pill>;
+    if (p.inscans <= lowThresh) return <Pill variant="low">Low</Pill>;
     return <Pill variant="ok">OK</Pill>;
   };
 
-  const discrepancies = products.filter(p => p.inscans > p.outscans + p.qty);
+  const discrepancies = products.filter(p => p.inscans > p.qty);
 
   const runAudit = async () => {
     const payload = {
@@ -32,8 +32,8 @@ export default function AuditPage() {
         productName: p.name,
         inScans: p.inscans,
         outScans: p.outscans,
-        remaining: p.qty,
-        missing: p.inscans - p.outscans - p.qty
+        remaining: p.inscans,
+        missing: p.inscans - p.qty
       }))
     };
 
@@ -83,7 +83,7 @@ export default function AuditPage() {
           <CardBody>
             {lowProducts.length === 0
               ? <EmptyState icon="✓" message="No low-stock alerts. Great job!" />
-              : lowProducts.map(p => <NotifItem key={p.id} name={p.name} qty={p.qty} lowThresh={lowThresh} />)
+              : lowProducts.map(p => <NotifItem key={p.id} name={p.name} qty={p.inscans} lowThresh={lowThresh} />)
             }
           </CardBody>
         </Card>
@@ -95,7 +95,7 @@ export default function AuditPage() {
               {products.map(p => (
                 <tr key={p.id}>
                   <td style={{ ...tdStyle, fontSize: 12.5, fontWeight: 500 }}>{p.name}</td>
-                  <td style={tdMonoStyle}>{p.qty}</td>
+                  <td style={tdMonoStyle}>{p.inscans}</td>
                   <td style={tdMonoStyle}>{p.outscans}</td>
                   <td style={tdStyle}>{stockStatus(p)}</td>
                 </tr>
@@ -121,10 +121,10 @@ export default function AuditPage() {
                 {discrepancies.map(p => (
                   <tr key={p.id}>
                     <td style={{ ...tdStyle, fontWeight: 500 }}>{p.name}</td>
-                    <td style={tdMonoStyle}>{p.inscans}</td>
+                    <td style={tdMonoStyle}>{p.inscans + p.outscans}</td>
                     <td style={tdMonoStyle}>{p.outscans}</td>
-                    <td style={tdMonoStyle}>{p.qty}</td>
-                    <td style={tdStyle}><Pill variant="low">−{p.inscans - p.outscans - p.qty} missing</Pill></td>
+                    <td style={tdMonoStyle}>{p.inscans}</td>
+                    <td style={tdStyle}><Pill variant="low">−{p.inscans - p.qty} missing</Pill></td>
                   </tr>
                 ))}
               </Table>

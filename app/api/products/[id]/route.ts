@@ -7,7 +7,18 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     await dbConnect();
     const body = await req.json();
     const { id } = await params;
-    const updated = await Product.findByIdAndUpdate(id, body, { new: true }).lean();
+    const updateData: any = {};
+    if (body.name !== undefined) updateData.name = body.name;
+    if (body.landingPrice !== undefined) updateData.landingPrice = body.landingPrice;
+    if (body.customerPrice !== undefined) {
+      updateData.customerPrice = body.customerPrice;
+      updateData.price = body.customerPrice;
+    }
+    if (body.pcPrice !== undefined) updateData.pcPrice = body.pcPrice;
+    if (body.qty !== undefined) updateData.qty = body.qty;
+    if (body.vendor !== undefined) updateData.vendor = body.vendor;
+
+    const updated = await Product.findByIdAndUpdate(id, updateData, { new: true }).lean();
     if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     return NextResponse.json({ ...updated, id: updated._id.toString() });
   } catch (error) {

@@ -11,9 +11,9 @@ interface StoreContextValue {
   toast: ToastState;
   lowThresh: number;
   isLoading: boolean;
-  addProduct: (name: string, price: number, qty: number) => Promise<Product | null>;
+  addProduct: (name: string, landingPrice: number, customerPrice: number, pcPrice: number, qty: number, vendor: string) => Promise<Product | null>;
   updateProductQty: (id: string, qty: number) => Promise<void>;
-  updateProduct: (id: string, name: string, price: number, qty: number) => Promise<void>;
+  updateProduct: (id: string, name: string, landingPrice: number, customerPrice: number, pcPrice: number, qty: number, vendor: string) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
   doInscan: (productId: string, qty: number) => Promise<void>;
   doOutscan: (productId: string, qty: number, customer: string) => Promise<{ product: Product; qty: number; customer: string } | null>;
@@ -59,12 +59,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setToast(t => (t.id === id ? { ...t, visible: false } : t)), 2800);
   }, []);
 
-  const addProduct = useCallback(async (name: string, price: number, qty: number): Promise<Product | null> => {
+  const addProduct = useCallback(async (name: string, landingPrice: number, customerPrice: number, pcPrice: number, qty: number, vendor: string): Promise<Product | null> => {
     try {
       const res = await fetch('/api/products', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, price, qty })
+        body: JSON.stringify({ name, landingPrice, customerPrice, pcPrice, qty, vendor })
       });
       if (res.ok) {
         const p = await res.json();
@@ -94,12 +94,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const updateProduct = useCallback(async (id: string, name: string, price: number, qty: number) => {
+  const updateProduct = useCallback(async (id: string, name: string, landingPrice: number, customerPrice: number, pcPrice: number, qty: number, vendor: string) => {
     try {
       const res = await fetch(`/api/products/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, price, qty })
+        body: JSON.stringify({ name, landingPrice, customerPrice, pcPrice, qty, vendor })
       });
       if (res.ok) {
         const updated = await res.json();
@@ -162,7 +162,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const lowProducts = products.filter(p => p.qty <= LOW_THRESH);
+  const lowProducts = products.filter(p => p.inscans <= LOW_THRESH);
 
   return (
     <StoreContext.Provider value={{

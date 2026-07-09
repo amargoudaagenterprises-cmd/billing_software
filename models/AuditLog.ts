@@ -32,4 +32,7 @@ const AuditLogSchema: Schema = new Schema({
   }]
 }, { timestamps: true });
 
-export default mongoose.models.AuditLog || mongoose.model<IAuditLog>('AuditLog', AuditLogSchema);
+if (mongoose.models.AuditLog) {
+  delete mongoose.models.AuditLog;
+}
+export default mongoose.model<IAuditLog>('AuditLog', AuditLogSchema);

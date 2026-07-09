@@ -19,11 +19,15 @@ export async function POST(req: Request) {
     const body = await req.json();
     const product = await Product.create({
       name: body.name,
-      price: body.price,
+      price: body.customerPrice || body.price || 0,
+      landingPrice: body.landingPrice || 0,
+      customerPrice: body.customerPrice || 0,
+      pcPrice: body.pcPrice || 0,
       qty: body.qty,
-      inscans: body.qty,
+      inscans: 0,
       outscans: 0,
       isInscanned: false,
+      vendor: body.vendor || '',
     });
     return NextResponse.json({ ...product.toObject(), id: product._id.toString() });
   } catch (error) {

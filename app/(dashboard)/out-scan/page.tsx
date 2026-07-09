@@ -5,7 +5,7 @@ import { useStore } from '@/context/StoreContext';
 import {
   PageHeader, Card, CardHead, CardBody, Button,
   Field, Input, Select, Table, Pill,
-  EmptyState, tdStyle, tdMonoStyle,
+  EmptyState, tdStyle, tdMonoStyle, Pagination
 } from '@/components/ui';
 
 interface Bill {
@@ -14,23 +14,23 @@ interface Bill {
   price: number;
   customer: string;
   customerMobile: string;
+  priceType: string;
   time: Date;
 }
 
-export default function ScanPage() {
-  const { products, scanLog, doInscan, doOutscan, showToast } = useStore();
-
-  const [scanInId, setScanInId] = useState('');
-  const [scanInQty, setScanInQty] = useState('1');
-  const [scanInBarcode, setScanInBarcode] = useState('');
+export default function OutScanPage() {
+  const { products, scanLog, doOutscan, showToast } = useStore();
 
   const [scanOutId, setScanOutId] = useState('');
   const [scanOutQty, setScanOutQty] = useState('1');
+  const [selectedPriceType, setSelectedPriceType] = useState<'customerPrice' | 'landingPrice' | 'pcPrice'>('customerPrice');
   const [scanOutBarcode, setScanOutBarcode] = useState('');
   const [customer, setCustomer] = useState('');
   const [mobile, setMobile] = useState('');
   const [bill, setBill] = useState<Bill | null>(null);
   const [isPaying, setIsPaying] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
 
   const handleBarcodeScan = (type: 'in' | 'out', barcode: string) => {
     const match = barcode.match(/AG-([a-zA-Z0-9]+)/i);
@@ -38,16 +38,12 @@ export default function ScanPage() {
       const barcodeIdEnd = match[1].toLowerCase();
       const p = products.find(prod => String(prod.id).toLowerCase().endsWith(barcodeIdEnd));
       if (p) {
-        if (type === 'in') {
-          setScanInId(p.id);
-        } else {
-          if (!p.isInscanned) {
-            showToast('This product has not been in-scanned yet.', 'error');
-            setScanOutBarcode('');
-            return;
-          }
-          setScanOutId(p.id);
+        if (!p.isInscanned) {
+          showToast('This product has not been in-scanned yet.', 'error');
+          setScanOutBarcode('');
+          return;
         }
+        setScanOutId(p.id);
         showToast('Barcode recognized! You can now adjust quantity and confirm.', 'info');
       } else {
         showToast('Product not found for this barcode', 'error');
@@ -57,22 +53,6 @@ export default function ScanPage() {
     }
   };
 
-  const handleInscan = async () => {
-    const id = scanInId;
-    const qty = parseInt(scanInQty) || 1;
-    if (!id) { showToast('Select a product', 'error'); return; }
-    
-    try {
-      await doInscan(id, qty);
-      showToast(`In-scanned ${qty}× ${products.find(p => p.id === id)?.name.split(' ').slice(0, 3).join(' ')}…`, 'success');
-      
-      setScanInId('');
-      setScanInQty('1');
-      setScanInBarcode('');
-    } catch (error) {
-      showToast('In-scan failed', 'error');
-    }
-  };
 
   const handleOutscan = async () => {
     const id = scanOutId;
@@ -87,6 +67,7 @@ export default function ScanPage() {
     if (!id) { showToast('Select a product', 'error'); return; }
 
     const selectedProduct = products.find(p => p.id === id);
+    let activePrice = 0;
     if (selectedProduct) {
       if (!selectedProduct.isInscanned) {
         showToast('This product has not been in-scanned yet.', 'error');
@@ -96,19 +77,19 @@ export default function ScanPage() {
         showToast('Quantity must be at least 1.', 'error');
         return;
       }
-      if (qty > selectedProduct.qty) {
-        showToast(`Cannot out-scan ${qty}. Only ${selectedProduct.qty} left in stock!`, 'error');
+      if (qty > selectedProduct.inscans) {
+        showToast(`Cannot out-scan ${qty}. Only ${selectedProduct.inscans} left in In-scan Qty!`, 'error');
         return;
       }
+      activePrice = selectedProduct[selectedPriceType] || selectedProduct.price || 0;
     }
 
     try {
       const result = await doOutscan(id, qty, custStr);
       if (!result) { showToast(`Not enough stock!`, 'error'); return; }
-      
-      setBill({ productName: result.product.name, price: result.product.price, qty, customer: custName, customerMobile: custMobile, time: new Date() });
-      if (result.product.qty - qty === 0) showToast(`${result.product.name.split(' ').slice(0, 3).join(' ')} is now OUT OF STOCK`, 'error');
-      else if (result.product.qty - qty <= 5) showToast(`Low stock warning: only ${result.product.qty - qty} left`, 'warn');
+      setBill({ productName: result.product.name, price: activePrice, qty, customer: custName, customerMobile: custMobile, priceType: selectedPriceType, time: new Date() });
+      if (result.product.inscans - qty === 0) showToast(`${result.product.name.split(' ').slice(0, 3).join(' ')} In-scan Qty is now ZERO`, 'error');
+      else if (result.product.inscans - qty <= 5) showToast(`Low In-scan Qty warning: only ${result.product.inscans - qty} left`, 'warn');
       else showToast('Out-scanned successfully. Bill generated.', 'success');
       
       setScanOutId('');
@@ -137,6 +118,7 @@ export default function ScanPage() {
           qty: bill.qty,
           price: bill.price,
           totalAmount: bill.price * bill.qty,
+          priceType: bill.priceType,
         })
       });
       
@@ -152,6 +134,10 @@ export default function ScanPage() {
       showToast('Payment failed to save', 'error');
     }
   };
+
+  const outScans = scanLog.filter(s => s.type === 'out');
+  const totalPages = Math.ceil(outScans.length / itemsPerPage);
+  const paginatedScans = outScans.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   return (
     <>
@@ -184,39 +170,10 @@ export default function ScanPage() {
         }
       `}</style>
       <div className="animate-fade-up">
-      <PageHeader title="Scan Center" subtitle="In-scan stock, out-scan with billing — powered by Barcode" />
+      <PageHeader title="Out-Scan Center" subtitle="Out-scan products and generate bills" />
 
       <div className="two-col-grid" style={{ marginBottom: 20 }}>
         {/* IN-SCAN */}
-        <Card>
-          <CardHead title="▼ In-Scan — Stock In" />
-          <CardBody>
-            <Field label="Scan Barcode (Focus & Scan)">
-              <Input
-                value={scanInBarcode}
-                onChange={e => {
-                  const val = e.target.value;
-                  setScanInBarcode(val);
-                  if (val.trim().match(/^AG-[a-zA-Z0-9]{6}$/i)) {
-                    handleBarcodeScan('in', val.trim());
-                  }
-                }}
-                onKeyDown={e => { if (e.key === 'Enter') handleBarcodeScan('in', scanInBarcode); }}
-                placeholder="e.g. AG-A1B2C3"
-              />
-            </Field>
-            <Field label="Product (Manual Select)">
-              <Select value={scanInId} onChange={e => setScanInId(e.target.value)}>
-                <option value="">— select product —</option>
-                {products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </Select>
-            </Field>
-            <Field label="Quantity to stock in">
-              <Input type="number" value={scanInQty} onChange={e => setScanInQty(e.target.value)} min={1} />
-            </Field>
-            <Button variant="green" fullWidth onClick={handleInscan}>▼ Confirm In-Scan</Button>
-          </CardBody>
-        </Card>
 
         {/* OUT-SCAN */}
         <Card>
@@ -266,15 +223,23 @@ export default function ScanPage() {
             <Field label="Quantity">
               <Input type="number" value={scanOutQty} onChange={e => setScanOutQty(e.target.value)} min={1} />
             </Field>
+            <Field label="Pricing Option">
+              <Select value={selectedPriceType} onChange={e => setSelectedPriceType(e.target.value as any)}>
+                <option value="customerPrice">Customer Price</option>
+                <option value="landingPrice">Landing Price</option>
+                <option value="pcPrice">PC Price</option>
+              </Select>
+            </Field>
 
             {(() => {
               const selectedProd = products.find(p => String(p.id) === scanOutId);
               if (selectedProd) {
                 const q = parseInt(scanOutQty) || 1;
+                const activePrice = selectedProd[selectedPriceType] || selectedProd.price || 0;
                 return (
                   <div style={{ marginBottom: 16, padding: '12px 16px', background: 'var(--bg3)', borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', border: '1px solid var(--border)' }}>
                     <span style={{ fontSize: 12, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: 1 }}>Estimated Total</span>
-                    <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 24, color: 'var(--gold)', letterSpacing: 1 }}>₹{(selectedProd.price * q).toLocaleString('en-IN')}</span>
+                    <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 24, color: 'var(--gold)', letterSpacing: 1 }}>₹{(activePrice * q).toLocaleString('en-IN')}</span>
                   </div>
                 );
               }
@@ -410,7 +375,7 @@ export default function ScanPage() {
             ? <EmptyState message="No scan activity yet" />
             : (
               <Table headers={['Time', 'Product', 'Type', 'Qty', 'Customer']}>
-                {scanLog.slice(0, 15).map((s, i) => (
+                {paginatedScans.map((s, i) => (
                   <tr key={i}>
                     <td style={tdMonoStyle}>{s.time.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</td>
                     <td style={{ ...tdStyle, fontWeight: 500 }}>{s.product}</td>
@@ -422,6 +387,9 @@ export default function ScanPage() {
               </Table>
             )
           }
+          {outScans.length > 0 && (
+            <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
+          )}
         </CardBody>
       </Card>
     </div>

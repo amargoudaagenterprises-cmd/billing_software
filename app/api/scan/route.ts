@@ -21,16 +21,18 @@ export async function POST(req: Request) {
     const product = await Product.findById(productId);
     if (!product) return NextResponse.json({ error: 'Product not found' }, { status: 404 });
     
-    if (type === 'out' && product.qty < qty) {
-      return NextResponse.json({ error: 'Insufficient stock' }, { status: 400 });
+    if (type === 'out' && product.inscans < qty) {
+      return NextResponse.json({ error: 'Insufficient stock in In-scan Qty' }, { status: 400 });
     }
     
     if (type === 'in') {
-      product.qty += qty;
+      if (product.inscans + qty > product.qty) {
+        return NextResponse.json({ error: `Cannot in-scan. Max capacity is ${product.qty} (Currently ${product.inscans} in stock)` }, { status: 400 });
+      }
       product.inscans += qty;
       product.isInscanned = true;
     } else {
-      product.qty -= qty;
+      product.inscans -= qty;
       product.outscans += qty;
     }
     await product.save();

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { PageHeader, Card, CardBody, Table, Pill, EmptyState, tdStyle, tdMonoStyle } from '@/components/ui';
+import { PageHeader, Card, CardBody, Table, Pill, EmptyState, tdStyle, tdMonoStyle, Pagination } from '@/components/ui';
 
 interface Order {
   _id: string;
@@ -11,6 +11,7 @@ interface Order {
   qty: number;
   price: number;
   totalAmount: number;
+  priceType?: string;
   status: string;
   time: string;
 }
@@ -18,6 +19,8 @@ interface Order {
 export default function OrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 30;
 
   useEffect(() => {
     async function fetchOrders() {
@@ -36,6 +39,9 @@ export default function OrdersPage() {
     fetchOrders();
   }, []);
 
+  const totalPages = Math.ceil(orders.length / itemsPerPage);
+  const paginatedOrders = orders.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
   return (
     <div className="animate-fade-up">
       <PageHeader title="Orders" subtitle="Track all successful payments and completed orders" />
@@ -48,7 +54,7 @@ export default function OrdersPage() {
             <EmptyState message="No orders have been placed yet." icon="🧾" />
           ) : (
             <Table headers={['Date', 'Customer', 'Product', 'Qty', 'Total', 'Status']}>
-              {orders.map(order => (
+              {paginatedOrders.map(order => (
                 <tr key={order._id}>
                   <td style={tdMonoStyle}>{new Date(order.time).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}</td>
                   <td style={tdStyle}>
@@ -58,7 +64,12 @@ export default function OrdersPage() {
                   <td style={tdStyle}>{order.productName}</td>
                   <td style={tdMonoStyle}>{order.qty}</td>
                   <td style={tdMonoStyle}>
-                    <span style={{ color: 'var(--gold)' }}>₹{order.totalAmount.toLocaleString('en-IN')}</span>
+                    <div style={{ color: 'var(--gold)' }}>₹{order.totalAmount.toLocaleString('en-IN')}</div>
+                    {order.priceType && (
+                      <div style={{ fontSize: 11, color: 'var(--text3)', textTransform: 'capitalize' }}>
+                        {order.priceType.replace(/([A-Z])/g, ' $1').trim()}
+                      </div>
+                    )}
                   </td>
                   <td style={tdStyle}>
                     <Pill variant="ok">{order.status}</Pill>
@@ -66,6 +77,9 @@ export default function OrdersPage() {
                 </tr>
               ))}
             </Table>
+          )}
+          {orders.length > 0 && (
+            <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
           )}
         </CardBody>
       </Card>
