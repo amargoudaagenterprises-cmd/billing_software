@@ -75,16 +75,17 @@ export function Button({ children, variant = 'ghost', size = 'md', onClick, type
 }
 
 /* ── Pill / Badge ── */
-type PillVariant = 'ok' | 'low' | 'out' | 'in' | 'outscan';
+type PillVariant = 'ok' | 'low' | 'out' | 'in' | 'outscan' | 'ghost';
 const pillStyles: Record<PillVariant, CSSProperties> = {
   ok:      { background: 'var(--green-dim)', color: 'var(--green)' },
   low:     { background: 'var(--amber-dim)', color: 'var(--amber)' },
   out:     { background: 'var(--red-dim)',   color: 'var(--red)' },
   in:      { background: 'rgba(61,158,114,0.1)', color: 'var(--green)', border: '1px solid rgba(61,158,114,0.2)' },
   outscan: { background: 'var(--red-dim)',   color: 'var(--red)', border: '1px solid rgba(217,79,79,0.2)' },
+  ghost:   { background: 'var(--bg3)', color: 'var(--text2)' },
 };
 const pillDots: Record<PillVariant, string> = {
-  ok: 'var(--green)', low: 'var(--amber)', out: 'var(--red)', in: 'var(--green)', outscan: 'var(--red)',
+  ok: 'var(--green)', low: 'var(--amber)', out: 'var(--red)', in: 'var(--green)', outscan: 'var(--red)', ghost: 'var(--text3)',
 };
 
 export function Pill({ variant, children }: { variant: PillVariant; children: ReactNode }) {

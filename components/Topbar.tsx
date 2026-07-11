@@ -22,7 +22,7 @@ export default function Topbar() {
   const { isSidebarOpen, setIsSidebarOpen, showToast } = useStore();
 
   return (
-    <div 
+    <div
       className="topbar-container"
       style={{
         width: '100%', height: 56, display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -54,8 +54,8 @@ export default function Topbar() {
           style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', userSelect: 'none' }}
         >
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-            <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)' }}>Shankar G.</div>
-            <div style={{ fontSize: 11, color: 'var(--text3)' }}>Store Owner</div>
+            <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)' }}>Admin.</div>
+            {/* <div style={{ fontSize: 11, color: 'var(--text3)' }}></div> */}
           </div>
           <div style={{
             width: 34, height: 34, borderRadius: '50%',
@@ -64,7 +64,7 @@ export default function Topbar() {
             fontSize: 13, fontWeight: 600, color: '#ffffff',
             boxShadow: '0 2px 8px rgba(179,127,26,0.2)',
           }}>
-            S
+            A
           </div>
         </div>
 
