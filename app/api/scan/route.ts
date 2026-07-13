@@ -34,6 +34,7 @@ export async function POST(req: Request) {
     } else {
       product.inscans -= qty;
       product.outscans += qty;
+      product.qty -= qty; // Deduct from total stock
     }
     await product.save();
     

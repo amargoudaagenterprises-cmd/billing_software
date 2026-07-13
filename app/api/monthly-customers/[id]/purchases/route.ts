@@ -11,16 +11,17 @@ export async function POST(req: Request, { params }: any) {
     const { id } = await params;
     const { productId, qty, priceType, price } = await req.json();
 
-    const customer = await MonthlyCustomer.findById(id);
+    const customer = await MonthlyCustomer.findByIdAndUpdate(id, { $inc: { totalPurchasedQty: qty } }, { new: true });
     if (!customer) return NextResponse.json({ error: 'Customer not found' }, { status: 404 });
 
     const product = await Product.findOneAndUpdate(
       { _id: productId, inscans: { $gte: qty } },
-      { $inc: { inscans: -qty, outscans: qty } },
+      { $inc: { inscans: -qty, outscans: qty, qty: -qty } },
       { new: true }
     );
 
     if (!product) {
+      await MonthlyCustomer.findByIdAndUpdate(id, { $inc: { totalPurchasedQty: -qty } });
       return NextResponse.json({ error: 'Insufficient stock or product not found' }, { status: 400 });
     }
 

@@ -5,8 +5,93 @@ import { useStore } from '@/context/StoreContext';
 import {
   PageHeader, Button, Card, CardHead, CardBody,
   NotifItem, Table, Pill, EmptyState, GoldLine,
-  tdStyle, tdMonoStyle, Input, Field
+  tdStyle, tdMonoStyle, Input, Field, Pagination
 } from '@/components/ui';
+import { ChevronLeft, ChevronRight, Calendar } from 'lucide-react';
+
+function CustomMonthPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const dateObj = value ? new Date(value + '-01T00:00:00') : new Date();
+  const [year, setYear] = useState(dateObj.getFullYear());
+
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  
+  const handleSelect = (mIndex: number) => {
+    const mm = String(mIndex + 1).padStart(2, '0');
+    onChange(`${year}-${mm}`);
+    setIsOpen(false);
+  };
+
+  const displayVal = value ? new Date(value + '-01T00:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : 'Select Month...';
+
+  return (
+    <div style={{ position: 'relative', width: '100%', maxWidth: 300 }}>
+      <div 
+        onClick={() => setIsOpen(!isOpen)}
+        style={{
+          padding: '10px 14px', background: 'var(--bg3)', border: isOpen ? '1px solid var(--gold)' : '1px solid var(--border)',
+          borderRadius: 8, color: value ? 'var(--text)' : 'var(--text3)', cursor: 'pointer',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          transition: 'all 0.2s', boxShadow: isOpen ? '0 0 0 3px rgba(212,175,55,0.1)' : 'none',
+          fontSize: 14
+        }}
+      >
+        <span style={{ fontWeight: value ? 500 : 400 }}>{displayVal}</span>
+        <Calendar size={18} color="var(--text3)" />
+      </div>
+
+      {isOpen && (
+        <>
+          <div onClick={() => setIsOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 90 }} />
+          <div style={{
+            position: 'absolute', top: '100%', left: 0, marginTop: 8, width: 280,
+            background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 12,
+            boxShadow: '0 10px 30px rgba(0,0,0,0.2)', zIndex: 100, overflow: 'hidden',
+            animation: 'fadeUp 0.2s ease'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 18px', background: 'var(--bg3)', borderBottom: '1px solid var(--border)' }}>
+              <div 
+                onClick={(e) => { e.stopPropagation(); setYear(y => y - 1); }} 
+                style={{ cursor: 'pointer', padding: '4px 8px', color: 'var(--text2)', borderRadius: 4, background: 'var(--bg4)', display: 'flex', alignItems: 'center' }}
+              >
+                <ChevronLeft size={16} />
+              </div>
+              <div style={{ fontWeight: 600, fontSize: 15, letterSpacing: 0.5 }}>{year}</div>
+              <div 
+                onClick={(e) => { e.stopPropagation(); setYear(y => y + 1); }} 
+                style={{ cursor: 'pointer', padding: '4px 8px', color: 'var(--text2)', borderRadius: 4, background: 'var(--bg4)', display: 'flex', alignItems: 'center' }}
+              >
+                <ChevronRight size={16} />
+              </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, padding: 16 }}>
+              {months.map((m, i) => {
+                const isSelected = value === `${year}-${String(i + 1).padStart(2, '0')}`;
+                return (
+                  <div 
+                    key={m} 
+                    onClick={() => handleSelect(i)}
+                    style={{
+                      padding: '10px 0', textAlign: 'center', borderRadius: 8, fontSize: 13,
+                      cursor: 'pointer', transition: 'all 0.2s',
+                      background: isSelected ? 'var(--gold)' : 'transparent',
+                      color: isSelected ? '#fff' : 'var(--text2)',
+                      fontWeight: isSelected ? 600 : 500,
+                    }}
+                    onMouseEnter={e => { if (!isSelected) (e.currentTarget as any).style.background = 'var(--bg3)'; }}
+                    onMouseLeave={e => { if (!isSelected) (e.currentTarget as any).style.background = 'transparent'; }}
+                  >
+                    {m}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
 export default function AuditPage() {
   const { products, lowProducts, lowThresh, showToast } = useStore();
@@ -17,6 +102,8 @@ export default function AuditPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [audits, setAudits] = useState<any[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
+  const [currentModalPage, setCurrentModalPage] = useState(1);
+  const modalItemsPerPage = 10;
 
   useEffect(() => {
     fetch('/api/audit')
@@ -28,12 +115,23 @@ export default function AuditPage() {
       .catch(console.error);
   }, []);
 
-  const totalSold   = products.reduce((a, p) => a + p.outscans, 0);
-  const totalRemain = products.reduce((a, p) => a + p.inscans, 0);
+  useEffect(() => {
+    if (isModalOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+    return () => {
+      document.body.style.overflow = 'unset';
+    };
+  }, [isModalOpen]);
 
-  const stockStatus = (p: { inscans: number }) => {
-    if (p.inscans === 0) return <Pill variant="out">Out</Pill>;
-    if (p.inscans <= lowThresh) return <Pill variant="low">Low</Pill>;
+  const totalSold   = products.reduce((a, p) => a + p.outscans, 0);
+  const totalRemain = products.reduce((a, p) => a + p.qty, 0);
+
+  const stockStatus = (p: { qty: number }) => {
+    if (p.qty === 0) return <Pill variant="out">Out</Pill>;
+    if (p.qty <= lowThresh) return <Pill variant="low">Low</Pill>;
     return <Pill variant="ok">OK</Pill>;
   };
 
@@ -56,22 +154,22 @@ export default function AuditPage() {
     setIsSubmitting(true);
 
     const discrepanciesToLog = products.map(p => {
-      const expected = p.inscans;
+      const expected = p.qty;
       const actual = isNaN(physicalCounts[p.id]) || physicalCounts[p.id] === undefined ? expected : physicalCounts[p.id];
       const missing = expected - actual;
 
       return {
         productId: p.id,
         productName: p.name,
-        inScans: p.inscans,
+        inScans: expected,
         outScans: p.outscans,
         remaining: actual, // This is the physical count entered
         missing: missing
       };
-    }).filter(d => d.missing !== 0); // Only log actual discrepancies
+    }); // Log all products evaluated during the audit
 
     const newTotalRemaining = products.reduce((sum, p) => {
-      const actual = isNaN(physicalCounts[p.id]) || physicalCounts[p.id] === undefined ? p.inscans : physicalCounts[p.id];
+      const actual = isNaN(physicalCounts[p.id]) || physicalCounts[p.id] === undefined ? p.qty : physicalCounts[p.id];
       return sum + actual;
     }, 0);
 
@@ -107,8 +205,9 @@ export default function AuditPage() {
   };
 
   return (
-    <div className="animate-fade-up">
-      <PageHeader
+    <>
+      <div className="animate-fade-up">
+        <PageHeader
         title="Audit Logs"
         subtitle="End-of-month inventory reconciliation · Low-stock alerts"
         action={<Button variant="gold" onClick={() => setIsModalOpen(true)}>⊞ Run Monthly Audit</Button>}
@@ -136,7 +235,7 @@ export default function AuditPage() {
           <CardBody>
             {lowProducts.length === 0
               ? <EmptyState icon="✓" message="No low-stock alerts. Great job!" />
-              : lowProducts.map(p => <NotifItem key={p.id} name={p.name} qty={p.inscans} lowThresh={lowThresh} />)
+              : lowProducts.map(p => <NotifItem key={p.id} name={p.name} qty={p.qty} lowThresh={lowThresh} />)
             }
           </CardBody>
         </Card>
@@ -148,7 +247,7 @@ export default function AuditPage() {
               {products.map(p => (
                 <tr key={p.id}>
                   <td style={{ ...tdStyle, fontSize: 12.5, fontWeight: 500 }}>{p.name}</td>
-                  <td style={tdMonoStyle}>{p.inscans}</td>
+                  <td style={tdMonoStyle}>{p.qty}</td>
                   <td style={tdMonoStyle}>{p.outscans}</td>
                   <td style={tdStyle}>{stockStatus(p)}</td>
                 </tr>
@@ -162,10 +261,10 @@ export default function AuditPage() {
 
       {/* All Audit Discrepancies */}
       <Card>
-        <CardHead title="⚑ Missed Out-Scan Discrepancies (System Issues)" />
+        <CardHead title="⚑ Physical Audit Records" />
         <CardBody>
           <div style={{ fontSize: 12.5, color: 'var(--text3)', marginBottom: 14 }}>
-            All discrepancies logged during physical audits across all months.
+            All product counts logged during physical audits across all months.
           </div>
           {(() => {
             const allDiscrepancies = audits.flatMap(audit => 
@@ -228,31 +327,36 @@ export default function AuditPage() {
           })()}
         </CardBody>
       </Card>
+      </div>
 
       {/* Modal for Monthly Audit */}
       {isModalOpen && (
         <div style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
           background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
-          padding: 20
+          display: 'flex', alignItems: 'flex-start', justifyContent: 'center', zIndex: 1000,
+          padding: '40px 20px 20px 20px'
         }}>
           <Card style={{ width: '100%', maxWidth: 800, maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
-            <CardHead title="Monthly Physical Audit" />
+            <CardHead title="Monthly Physical Audit" style={{ paddingTop: 12, paddingBottom: 8 }} />
             <div style={{ padding: '0 24px 16px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
               <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 16 }}>
                 Select the audit month and enter the actual physical count of each product currently in the warehouse. 
                 Blank fields will assume the physical count matches the system expected count perfectly.
               </div>
               <Field label="Audit Month">
-                <Input type="month" value={auditDate} onChange={e => setAuditDate(e.target.value)} required />
+                <CustomMonthPicker value={auditDate} onChange={setAuditDate} />
               </Field>
             </div>
             
             <div style={{ overflowY: 'auto', flex: 1, padding: '0' }}>
               <Table headers={['Product Name', 'System Count', 'Physical Count', 'Missing']}>
-                {products.map(p => {
-                  const expected = p.inscans;
+                {(() => {
+                  const totalModalPages = Math.ceil(products.length / modalItemsPerPage);
+                  const paginatedModalProducts = products.slice((currentModalPage - 1) * modalItemsPerPage, currentModalPage * modalItemsPerPage);
+
+                  return paginatedModalProducts.map(p => {
+                    const expected = p.qty;
                   const entered = physicalCounts[p.id];
                   const actual = isNaN(entered) || entered === undefined ? expected : entered;
                   const missing = expected - actual;
@@ -282,8 +386,16 @@ export default function AuditPage() {
                       </td>
                     </tr>
                   );
-                })}
+                });
+              })()}
               </Table>
+              {products.length > 0 && (
+                <Pagination 
+                  currentPage={currentModalPage} 
+                  totalPages={Math.ceil(products.length / modalItemsPerPage)} 
+                  onPageChange={setCurrentModalPage} 
+                />
+              )}
             </div>
 
             <div style={{ padding: 24, borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end', gap: 12, flexShrink: 0 }}>
@@ -295,6 +407,6 @@ export default function AuditPage() {
           </Card>
         </div>
       )}
-    </div>
+    </>
   );
 }

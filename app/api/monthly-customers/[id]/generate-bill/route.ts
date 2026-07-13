@@ -34,6 +34,8 @@ export async function POST(req: Request, { params }: any) {
       { $set: { status: 'Paid', billId: order._id } }
     );
 
+    await MonthlyCustomer.findByIdAndUpdate(id, { $set: { totalPurchasedQty: 0 } });
+
     return NextResponse.json({
       order: { ...order.toObject(), _id: order._id.toString() },
       purchases: unpaidPurchases.map(p => ({ ...p.toObject(), id: p._id.toString() }))

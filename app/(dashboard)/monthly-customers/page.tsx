@@ -33,8 +33,12 @@ export default function MonthlyCustomersPage() {
   };
 
   const handleAdd = async () => {
-    if (!name.trim() || !mobile.trim()) {
-      showToast('Name and mobile are required', 'error');
+    if (!name.trim()) {
+      showToast('Name is required', 'error');
+      return;
+    }
+    if (mobile.length !== 10) {
+      showToast('Mobile number must be exactly 10 digits', 'error');
       return;
     }
     setSaving(true);
@@ -78,13 +82,29 @@ export default function MonthlyCustomersPage() {
           </div>
           <div className="three-col-grid" style={{ marginTop: 0 }}>
             <Field label="Customer Name *">
-              <Input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. John Doe" />
+              <Input 
+                value={name} 
+                onChange={e => setName(e.target.value.replace(/[^a-zA-Z\s]/g, ''))} 
+                placeholder="e.g. John Doe" 
+              />
             </Field>
             <Field label="Mobile Number *">
-              <Input type="tel" value={mobile} onChange={e => setMobile(e.target.value)} placeholder="10-digit number" />
+              <Input 
+                type="tel" 
+                value={mobile} 
+                onChange={e => {
+                  const val = e.target.value.replace(/\D/g, '');
+                  if (val.length <= 10) setMobile(val);
+                }} 
+                placeholder="10-digit number" 
+              />
             </Field>
             <Field label="Address (Optional)">
-              <Input value={address} onChange={e => setAddress(e.target.value)} placeholder="Customer address" />
+              <Input 
+                value={address} 
+                onChange={e => setAddress(e.target.value)} 
+                placeholder="Customer address" 
+              />
             </Field>
           </div>
           <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
@@ -102,13 +122,14 @@ export default function MonthlyCustomersPage() {
           ) : customers.length === 0 ? (
             <EmptyState message="No monthly customers found. Create a profile to start tracking tabs." icon="👥" />
           ) : (
-            <Table headers={['Name', 'Mobile', 'Address', 'Profile Created', 'Action']}>
+            <Table headers={['Name', 'Mobile', 'Address', 'Profile Created', 'Purchased Qty', 'Action']}>
               {customers.map(c => (
                 <tr key={c.id}>
                   <td style={{ ...tdStyle, fontWeight: 500 }}>{c.name}</td>
                   <td style={tdMonoStyle}>{c.mobile}</td>
                   <td style={tdStyle}>{c.address || '-'}</td>
                   <td style={tdMonoStyle}>{new Date(c.createdAt).toLocaleDateString('en-IN')}</td>
+                  <td style={tdMonoStyle}>{c.totalPurchasedQty || 0}</td>
                   <td style={tdStyle}>
                     <Link href={`/monthly-customers/ledger?id=${c.id}`} style={{ textDecoration: 'none' }}>
                       <Button variant="ghost" size="sm">Open Ledger →</Button>

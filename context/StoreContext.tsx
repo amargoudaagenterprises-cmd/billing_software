@@ -21,6 +21,7 @@ interface StoreContextValue {
   lowProducts: Product[];
   isSidebarOpen: boolean;
   setIsSidebarOpen: (open: boolean) => void;
+  setProductLocally: (product: Product) => void;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
@@ -162,7 +163,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const lowProducts = products.filter(p => p.inscans <= LOW_THRESH);
+  const lowProducts = products.filter(p => p.qty <= LOW_THRESH);
+
+  const setProductLocally = useCallback((product: Product) => {
+    setProducts(prev => prev.map(p => p.id === product.id ? product : p));
+  }, []);
 
   return (
     <StoreContext.Provider value={{
@@ -170,6 +175,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addProduct, updateProductQty, updateProduct, deleteProduct,
       doInscan, doOutscan, showToast, lowProducts,
       isSidebarOpen, setIsSidebarOpen,
+      setProductLocally,
     }}>
       {children}
     </StoreContext.Provider>

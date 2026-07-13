@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { PageHeader, Card, CardBody, Table, Pill, EmptyState, tdStyle, tdMonoStyle, Pagination } from '@/components/ui';
+import { PageHeader, Card, CardBody, Table, Pill, EmptyState, tdStyle, tdMonoStyle, Pagination, Button } from '@/components/ui';
+import { useStore } from '@/context/StoreContext';
 
 interface Order {
   _id: string;
@@ -21,6 +22,25 @@ export default function OrdersPage() {
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 30;
+  const { showToast } = useStore();
+
+  const handleMarkPaid = async (id: string) => {
+    try {
+      const res = await fetch(`/api/orders/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'Paid' })
+      });
+      if (res.ok) {
+        setOrders(prev => prev.map(o => o._id === id ? { ...o, status: 'Paid' } : o));
+        showToast('Order marked as Paid!', 'success');
+      } else {
+        showToast('Failed to mark order as paid', 'error');
+      }
+    } catch (e) {
+      showToast('An error occurred', 'error');
+    }
+  };
 
   useEffect(() => {
     async function fetchOrders() {
@@ -53,14 +73,12 @@ export default function OrdersPage() {
           ) : orders.length === 0 ? (
             <EmptyState message="No orders have been placed yet." icon="🧾" />
           ) : (
-            <Table headers={['Date', 'Customer', 'Product', 'Qty', 'Total', 'Status']}>
+            <Table headers={['Date', 'Customer', 'Mobile Number', 'Product', 'Qty', 'Total', 'Status']}>
               {paginatedOrders.map(order => (
                 <tr key={order._id}>
                   <td style={tdMonoStyle}>{new Date(order.time).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}</td>
-                  <td style={tdStyle}>
-                    <div style={{ fontWeight: 500 }}>{order.customerName}</div>
-                    {order.customerMobile && <div style={{ fontSize: 11, color: 'var(--text3)' }}>{order.customerMobile}</div>}
-                  </td>
+                  <td style={{...tdStyle, fontWeight: 500}}>{order.customerName}</td>
+                  <td style={tdStyle}>{order.customerMobile || '-'}</td>
                   <td style={tdStyle}>{order.productName}</td>
                   <td style={tdMonoStyle}>{order.qty}</td>
                   <td style={tdMonoStyle}>
@@ -72,7 +90,14 @@ export default function OrdersPage() {
                     )}
                   </td>
                   <td style={tdStyle}>
-                    <Pill variant="ok">{order.status}</Pill>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Pill variant={order.status === 'Paid' ? 'ok' : 'out'}>{order.status}</Pill>
+                      {order.status === 'Unpaid' && (
+                        <Button variant="green" size="sm" onClick={() => handleMarkPaid(order._id)}>
+                          Mark Paid
+                        </Button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}

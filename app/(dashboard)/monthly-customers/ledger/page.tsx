@@ -3,14 +3,14 @@
 import { Suspense, useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { MonthlyCustomer, MonthlyPurchase } from '@/types';
-import { PageHeader, Card, CardHead, CardBody, Button, Table, Field, Input, Select, EmptyState, Pill, tdStyle, tdMonoStyle } from '@/components/ui';
+import { PageHeader, Card, CardHead, CardBody, Button, Table, Field, Input, Select, EmptyState, Pill, tdStyle, tdMonoStyle, Pagination } from '@/components/ui';
 import { useStore } from '@/context/StoreContext';
 
 function CustomerLedgerContent() {
   const searchParams = useSearchParams();
   const id = searchParams.get('id');
   const router = useRouter();
-  const { products, showToast } = useStore();
+  const { products, showToast, setProductLocally } = useStore();
   
   const [customer, setCustomer] = useState<MonthlyCustomer | null>(null);
   const [purchases, setPurchases] = useState<MonthlyPurchase[]>([]);
@@ -23,6 +23,9 @@ function CustomerLedgerContent() {
   const [adding, setAdding] = useState(false);
   const [billing, setBilling] = useState(false);
   const [generatedBill, setGeneratedBill] = useState<any>(null);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
 
   useEffect(() => {
     if (id) fetchLedger();
@@ -91,6 +94,9 @@ function CustomerLedgerContent() {
       if (res.ok) {
         const data = await res.json();
         setPurchases(prev => [data.purchase, ...prev]);
+        if (data.product) {
+          setProductLocally(data.product);
+        }
         showToast('Purchase added to tab!', 'success');
         setScanOutId(''); setScanOutQty('1'); setScanOutBarcode('');
       } else {
@@ -134,6 +140,9 @@ function CustomerLedgerContent() {
   const paidPurchases = purchases.filter(p => p.status === 'Paid');
   const unpaidTotal = unpaidPurchases.reduce((sum, p) => sum + p.total, 0);
 
+  const totalPages = Math.ceil(purchases.length / itemsPerPage);
+  const paginatedPurchases = purchases.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
   return (
     <>
       <style>{`
@@ -154,7 +163,7 @@ function CustomerLedgerContent() {
       <div className="animate-fade-up">
         <PageHeader 
           title={`Ledger: ${customer.name}`} 
-          subtitle={customer.mobile ? `+91 ${customer.mobile}` : 'Monthly Customer Tab'}
+          subtitle={`${customer.mobile ? `+91 ${customer.mobile}` : 'Monthly Customer Tab'} • Total Purchased Items: ${customer.totalPurchasedQty || 0}`}
           action={
             <Button variant="ghost" onClick={() => router.push('/monthly-customers')}>← Back to Directory</Button>
           }
@@ -186,7 +195,14 @@ function CustomerLedgerContent() {
                 </Select>
               </Field>
               <Field label="Quantity">
-                <Input type="number" value={scanOutQty} onChange={e => setScanOutQty(e.target.value)} min={1} />
+                <Input 
+                  type="text" 
+                  inputMode="numeric"
+                  name={`ledger_qty_${Date.now()}`} 
+                  autoComplete="new-password" 
+                  value={scanOutQty} 
+                  onChange={e => setScanOutQty(e.target.value.replace(/\D/g, ''))} 
+                />
               </Field>
               <Field label="Pricing Option">
                 <Select value={selectedPriceType} onChange={e => setSelectedPriceType(e.target.value as any)}>
@@ -310,23 +326,28 @@ function CustomerLedgerContent() {
             {purchases.length === 0 ? (
               <EmptyState message="No purchases found for this customer." icon="🛍️" />
             ) : (
-              <Table headers={['Date', 'Product', 'Qty', 'Unit Price', 'Total', 'Status']}>
-                {purchases.map(p => (
-                  <tr key={p.id}>
-                    <td style={tdMonoStyle}>{new Date(p.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}</td>
-                    <td style={tdStyle}>
-                      <div style={{ fontWeight: 500 }}>{p.productName}</div>
-                      <div style={{ fontSize: 11, color: 'var(--text3)', textTransform: 'capitalize' }}>{p.priceType.replace(/([A-Z])/g, ' $1').trim()}</div>
-                    </td>
-                    <td style={tdMonoStyle}>{p.qty}</td>
-                    <td style={tdMonoStyle}>₹{p.price.toLocaleString('en-IN')}</td>
-                    <td style={tdMonoStyle}><span style={{ color: p.status === 'Unpaid' ? 'var(--red)' : 'var(--text)' }}>₹{p.total.toLocaleString('en-IN')}</span></td>
-                    <td style={tdStyle}>
-                      <Pill variant={p.status === 'Paid' ? 'ok' : 'out'}>{p.status}</Pill>
-                    </td>
-                  </tr>
-                ))}
-              </Table>
+              <>
+                <Table headers={['Date', 'Product', 'Qty', 'Unit Price', 'Total', 'Status']}>
+                  {paginatedPurchases.map(p => (
+                    <tr key={p.id}>
+                      <td style={tdMonoStyle}>{new Date(p.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}</td>
+                      <td style={tdStyle}>
+                        <div style={{ fontWeight: 500 }}>{p.productName}</div>
+                        <div style={{ fontSize: 11, color: 'var(--text3)', textTransform: 'capitalize' }}>{p.priceType.replace(/([A-Z])/g, ' $1').trim()}</div>
+                      </td>
+                      <td style={tdMonoStyle}>{p.qty}</td>
+                      <td style={tdMonoStyle}>₹{p.price.toLocaleString('en-IN')}</td>
+                      <td style={tdMonoStyle}><span style={{ color: p.status === 'Unpaid' ? 'var(--red)' : 'var(--text)' }}>₹{p.total.toLocaleString('en-IN')}</span></td>
+                      <td style={tdStyle}>
+                        <Pill variant={p.status === 'Paid' ? 'ok' : 'out'}>{p.status}</Pill>
+                      </td>
+                    </tr>
+                  ))}
+                </Table>
+                {purchases.length > 0 && (
+                  <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
+                )}
+              </>
             )}
           </CardBody>
         </Card>

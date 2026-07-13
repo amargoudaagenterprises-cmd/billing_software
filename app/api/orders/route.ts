@@ -15,7 +15,7 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     await dbConnect();
-    const { customerName, customerMobile, productName, qty, price, totalAmount, priceType } = await req.json();
+    const { customerName, customerMobile, productName, qty, price, totalAmount, priceType, status } = await req.json();
     
     const order = await Order.create({
       customerName: customerName || 'Walk-in Customer',
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
       price,
       totalAmount,
       priceType,
-      status: 'Paid',
+      status: status || 'Paid',
     });
     
     return NextResponse.json(order);

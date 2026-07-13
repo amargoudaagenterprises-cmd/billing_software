@@ -34,7 +34,8 @@ export async function POST(req: Request) {
       for (const item of discrepancies) {
         // Here, 'remaining' represents the physical count entered by the admin
         await Product.findByIdAndUpdate(item.productId, {
-          inscans: item.remaining
+          inscans: item.remaining,
+          qty: item.remaining
         });
       }
     }

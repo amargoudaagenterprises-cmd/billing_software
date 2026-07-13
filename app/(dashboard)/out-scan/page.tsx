@@ -16,6 +16,7 @@ interface Bill {
   customerMobile: string;
   priceType: string;
   time: Date;
+  id?: string;
 }
 
 export default function OutScanPage() {
@@ -87,7 +88,33 @@ export default function OutScanPage() {
     try {
       const result = await doOutscan(id, qty, custStr);
       if (!result) { showToast(`Not enough stock!`, 'error'); return; }
-      setBill({ productName: result.product.name, price: activePrice, qty, customer: custName, customerMobile: custMobile, priceType: selectedPriceType, time: new Date() });
+      
+      // Save order as Unpaid immediately
+      let orderId = undefined;
+      try {
+        const res = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            customerName: custName,
+            customerMobile: custMobile,
+            productName: result.product.name,
+            qty,
+            price: activePrice,
+            totalAmount: activePrice * qty,
+            priceType: selectedPriceType,
+            status: 'Unpaid',
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          orderId = data._id;
+        }
+      } catch (e) {
+        console.error('Failed to create unpaid order', e);
+      }
+
+      setBill({ productName: result.product.name, price: activePrice, qty, customer: custName, customerMobile: custMobile, priceType: selectedPriceType, time: new Date(), id: orderId });
       if (result.product.inscans - qty === 0) showToast(`${result.product.name.split(' ').slice(0, 3).join(' ')} In-scan Qty is now ZERO`, 'error');
       else if (result.product.inscans - qty <= 5) showToast(`Low In-scan Qty warning: only ${result.product.inscans - qty} left`, 'warn');
       else showToast('Out-scanned successfully. Bill generated.', 'success');
@@ -108,27 +135,36 @@ export default function OutScanPage() {
     setIsPaying(true);
     
     try {
-      const res = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          customerName: bill.customer,
-          customerMobile: bill.customerMobile,
-          productName: bill.productName,
-          qty: bill.qty,
-          price: bill.price,
-          totalAmount: bill.price * bill.qty,
-          priceType: bill.priceType,
-        })
-      });
-      
-      if (res.ok) {
-        setTimeout(() => {
-          showToast('Payment successful! Order saved.', 'success');
-        }, 800);
+      if (bill.id) {
+        // Update existing unpaid order to Paid
+        const res = await fetch(`/api/orders/${bill.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'Paid' })
+        });
+        if (!res.ok) throw new Error('Failed to update order status');
       } else {
-        throw new Error('Failed to save order');
+        // Fallback: create new order if id is missing
+        const res = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            customerName: bill.customer,
+            customerMobile: bill.customerMobile,
+            productName: bill.productName,
+            qty: bill.qty,
+            price: bill.price,
+            totalAmount: bill.price * bill.qty,
+            priceType: bill.priceType,
+            status: 'Paid',
+          })
+        });
+        if (!res.ok) throw new Error('Failed to save order');
       }
+      
+      setTimeout(() => {
+        showToast('Payment successful! Order marked as Paid.', 'success');
+      }, 800);
     } catch (e) {
       setIsPaying(false);
       showToast('Payment failed to save', 'error');
@@ -221,7 +257,14 @@ export default function OutScanPage() {
               </Select>
             </Field>
             <Field label="Quantity">
-              <Input type="number" value={scanOutQty} onChange={e => setScanOutQty(e.target.value)} min={1} />
+              <Input 
+                type="text" 
+                inputMode="numeric"
+                name={`outscan_qty_${Date.now()}`} 
+                autoComplete="new-password" 
+                value={scanOutQty} 
+                onChange={e => setScanOutQty(e.target.value.replace(/\D/g, ''))} 
+              />
             </Field>
             <Field label="Pricing Option">
               <Select value={selectedPriceType} onChange={e => setSelectedPriceType(e.target.value as any)}>

@@ -34,6 +34,7 @@ export interface MonthlyCustomer {
   name: string;
   mobile: string;
   address?: string;
+  totalPurchasedQty?: number;
   createdAt: Date;
   updatedAt: Date;
 }

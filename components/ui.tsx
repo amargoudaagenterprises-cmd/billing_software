@@ -13,9 +13,9 @@ export function Card({ children, style }: { children: ReactNode; style?: CSSProp
   );
 }
 
-export function CardHead({ title, right }: { title: string; right?: ReactNode }) {
+export function CardHead({ title, right, style }: { title: string; right?: ReactNode; style?: CSSProperties }) {
   return (
-    <div style={{ padding: '20px 24px 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+    <div style={{ padding: '20px 24px 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, ...style }}>
       <div style={{ fontSize: 11, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '1.5px', color: 'var(--text3)' }}>
         {title}
       </div>
@@ -147,7 +147,7 @@ const inputStyle: CSSProperties = {
 };
 
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
-  return <input suppressHydrationWarning {...props} style={{ ...inputStyle, ...props.style }} />;
+  return <input suppressHydrationWarning autoComplete="off" {...props} style={{ ...inputStyle, ...props.style }} />;
 }
 
 export function Select({ children, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
