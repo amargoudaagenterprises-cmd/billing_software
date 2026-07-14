@@ -106,9 +106,9 @@ export default function OrdersPage() {
                   <td style={tdMonoStyle}>{order.qty}</td>
                   <td style={tdMonoStyle}>
                     <div style={{ color: 'var(--gold)' }}>₹{order.totalAmount.toLocaleString('en-IN')}</div>
-                    {order.taxAmount > 0 && (
+                    {(order.taxAmount || 0) > 0 && (
                       <div style={{ fontSize: 11, color: 'var(--red)' }}>
-                        Includes +₹{order.taxAmount.toLocaleString('en-IN')} Tax
+                        Includes +₹{order.taxAmount!.toLocaleString('en-IN')} Tax
                       </div>
                     )}
                     {order.priceType && (
@@ -127,9 +127,11 @@ export default function OrdersPage() {
                         </Button>
                       )}
                       {!order.isMonthlyPurchase && (
-                        <Button variant="red" size="sm" onClick={() => handleDelete(order._id)} style={{ padding: '0 8px', minWidth: 'auto', marginLeft: 'auto' }} title="Delete Order">
-                          🗑
-                        </Button>
+                        <div title="Delete Order" style={{ marginLeft: 'auto' }}>
+                          <Button variant="red" size="sm" onClick={() => handleDelete(order._id)} style={{ padding: '0 8px', minWidth: 'auto' }}>
+                            🗑
+                          </Button>
+                        </div>
                       )}
                     </div>
                   </td>

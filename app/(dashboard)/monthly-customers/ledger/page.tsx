@@ -402,9 +402,9 @@ function CustomerLedgerContent() {
                         <div style={{ color: p.status === 'Unpaid' ? 'var(--red)' : 'var(--text)' }}>
                           ₹{p.total.toLocaleString('en-IN')}
                         </div>
-                        {p.taxAmount > 0 && (
+                        {(p.taxAmount || 0) > 0 && (
                           <div style={{ fontSize: 11, color: 'var(--red)' }}>
-                            +₹{p.taxAmount.toLocaleString('en-IN')} Tax
+                            +₹{p.taxAmount!.toLocaleString('en-IN')} Tax
                           </div>
                         )}
                       </td>
@@ -412,9 +412,11 @@ function CustomerLedgerContent() {
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           <Pill variant={p.status === 'Paid' ? 'ok' : 'out'}>{p.status}</Pill>
                           {p.status === 'Unpaid' && (
-                            <Button variant="red" size="sm" onClick={() => handleDeletePurchase(p.id)} style={{ padding: '0 8px', minWidth: 'auto', marginLeft: 'auto' }} title="Delete Purchase">
-                              🗑
-                            </Button>
+                            <div title="Delete Purchase" style={{ marginLeft: 'auto' }}>
+                              <Button variant="red" size="sm" onClick={() => handleDeletePurchase(p.id)} style={{ padding: '0 8px', minWidth: 'auto' }}>
+                                🗑
+                              </Button>
+                            </div>
                           )}
                         </div>
                       </td>
