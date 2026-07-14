@@ -12,9 +12,11 @@ interface Order {
   qty: number;
   price: number;
   totalAmount: number;
+  taxAmount?: number;
   priceType?: string;
   status: string;
   time: string;
+  isMonthlyPurchase?: boolean;
 }
 
 export default function OrdersPage() {
@@ -22,7 +24,7 @@ export default function OrdersPage() {
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 30;
-  const { showToast } = useStore();
+  const { showToast, setProductLocally, addScanLogLocally } = useStore();
 
   const handleMarkPaid = async (id: string) => {
     try {
@@ -36,6 +38,27 @@ export default function OrdersPage() {
         showToast('Order marked as Paid!', 'success');
       } else {
         showToast('Failed to mark order as paid', 'error');
+      }
+    } catch (e) {
+      showToast('An error occurred', 'error');
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this order? This will restore the stock for this product.')) return;
+    
+    try {
+      const res = await fetch(`/api/orders/${id}`, {
+        method: 'DELETE'
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setOrders(prev => prev.filter(o => o._id !== id));
+        if (data.product) setProductLocally(data.product);
+        if (data.log) addScanLogLocally(data.log);
+        showToast('Order deleted and stock restored!', 'success');
+      } else {
+        showToast('Failed to delete order', 'error');
       }
     } catch (e) {
       showToast('An error occurred', 'error');
@@ -83,6 +106,11 @@ export default function OrdersPage() {
                   <td style={tdMonoStyle}>{order.qty}</td>
                   <td style={tdMonoStyle}>
                     <div style={{ color: 'var(--gold)' }}>₹{order.totalAmount.toLocaleString('en-IN')}</div>
+                    {order.taxAmount > 0 && (
+                      <div style={{ fontSize: 11, color: 'var(--red)' }}>
+                        Includes +₹{order.taxAmount.toLocaleString('en-IN')} Tax
+                      </div>
+                    )}
                     {order.priceType && (
                       <div style={{ fontSize: 11, color: 'var(--text3)', textTransform: 'capitalize' }}>
                         {order.priceType.replace(/([A-Z])/g, ' $1').trim()}
@@ -92,9 +120,15 @@ export default function OrdersPage() {
                   <td style={tdStyle}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <Pill variant={order.status === 'Paid' ? 'ok' : 'out'}>{order.status}</Pill>
-                      {order.status === 'Unpaid' && (
+                      {order.isMonthlyPurchase && <Pill variant="in">Monthly Tab</Pill>}
+                      {order.status === 'Unpaid' && !order.isMonthlyPurchase && (
                         <Button variant="green" size="sm" onClick={() => handleMarkPaid(order._id)}>
                           Mark Paid
+                        </Button>
+                      )}
+                      {!order.isMonthlyPurchase && (
+                        <Button variant="red" size="sm" onClick={() => handleDelete(order._id)} style={{ padding: '0 8px', minWidth: 'auto', marginLeft: 'auto' }} title="Delete Order">
+                          🗑
                         </Button>
                       )}
                     </div>

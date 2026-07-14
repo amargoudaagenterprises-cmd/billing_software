@@ -7,6 +7,12 @@ import Order from '@/models/Order';
 export async function POST(req: Request, { params }: any) {
   try {
     await dbConnect();
+    let applyTax = false;
+    try {
+      const body = await req.json();
+      applyTax = body.applyTax || false;
+    } catch(e) {}
+
     const { id } = await params;
     const customer = await MonthlyCustomer.findById(id);
     if (!customer) return NextResponse.json({ error: 'Customer not found' }, { status: 404 });
@@ -16,23 +22,36 @@ export async function POST(req: Request, { params }: any) {
       return NextResponse.json({ error: 'No unpaid purchases to bill' }, { status: 400 });
     }
 
-    const totalAmount = unpaidPurchases.reduce((sum, p) => sum + p.total, 0);
+    const subtotal = unpaidPurchases.reduce((sum, p) => sum + p.total, 0);
+    const taxAmount = applyTax ? subtotal * 0.18 : 0;
+    const finalTotal = subtotal + taxAmount;
 
     const order = await Order.create({
       customerName: customer.name,
       customerMobile: customer.mobile,
       productName: `Monthly Consolidation (${unpaidPurchases.length} items)`,
       qty: unpaidPurchases.reduce((sum, p) => sum + p.qty, 0),
-      price: totalAmount,
-      totalAmount,
+      price: subtotal,
+      totalAmount: finalTotal,
+      taxAmount: taxAmount,
       priceType: 'monthlyBundle',
       status: 'Paid',
     });
 
-    await MonthlyPurchase.updateMany(
-      { customerId: id, status: 'Unpaid' },
-      { $set: { status: 'Paid', billId: order._id } }
-    );
+    if (applyTax) {
+      await Promise.all(unpaidPurchases.map(p => {
+        p.taxAmount = p.total * 0.18;
+        p.total = p.total + p.taxAmount;
+        p.status = 'Paid';
+        p.billId = order._id as any;
+        return p.save();
+      }));
+    } else {
+      await MonthlyPurchase.updateMany(
+        { customerId: id, status: 'Unpaid' },
+        { $set: { status: 'Paid', billId: order._id } }
+      );
+    }
 
     await MonthlyCustomer.findByIdAndUpdate(id, { $set: { totalPurchasedQty: 0 } });
 
@@ -40,7 +59,8 @@ export async function POST(req: Request, { params }: any) {
       order: { ...order.toObject(), _id: order._id.toString() },
       purchases: unpaidPurchases.map(p => ({ ...p.toObject(), id: p._id.toString() }))
     });
-  } catch (error) {
-    return NextResponse.json({ error: 'Failed to generate bill' }, { status: 500 });
+  } catch (error: any) {
+    console.error('Failed to generate bill:', error);
+    return NextResponse.json({ error: 'Failed to generate bill: ' + error.message }, { status: 500 });
   }
 }

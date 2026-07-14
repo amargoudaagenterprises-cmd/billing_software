@@ -1,13 +1,53 @@
 import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Order from '@/models/Order';
+import Product from '@/models/Product';
+
+import MonthlyPurchase from '@/models/MonthlyPurchase';
+import MonthlyCustomer from '@/models/MonthlyCustomer';
 
 export async function GET() {
   try {
     await dbConnect();
-    const orders = await Order.find({}).sort({ time: -1 }).limit(100).lean();
-    return NextResponse.json(orders);
+    
+    // Get regular orders (excluding the consolidated monthly bundles)
+    const rawOrders = await Order.find({ priceType: { $ne: 'monthlyBundle' } }).sort({ time: -1 }).limit(100).lean();
+    
+    // Ensure MonthlyCustomer is registered so populate works
+    require('@/models/MonthlyCustomer');
+
+    // Get paid monthly purchases, populate customer details
+    const rawPurchases = await MonthlyPurchase.find({ status: 'Paid' })
+      .populate('customerId', 'name mobile')
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean();
+
+    // Map monthly purchases to look like orders for the frontend
+    const mappedPurchases = rawPurchases.map((p: any) => ({
+      _id: p._id.toString(),
+      productId: p.productId?.toString(),
+      customerName: p.customerId ? p.customerId.name : 'Unknown',
+      customerMobile: p.customerId ? p.customerId.mobile : '',
+      productName: p.productName,
+      qty: p.qty,
+      price: p.price,
+      totalAmount: p.total,
+      taxAmount: p.taxAmount || 0,
+      priceType: p.priceType,
+      status: p.status,
+      time: p.createdAt,
+      isMonthlyPurchase: true
+    }));
+
+    // Combine, sort by time descending, and limit to 100
+    const combined = [...rawOrders, ...mappedPurchases]
+      .sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime())
+      .slice(0, 100);
+
+    return NextResponse.json(combined);
   } catch (error) {
+    console.error('Fetch orders error:', error);
     return NextResponse.json({ error: 'Failed to fetch orders' }, { status: 500 });
   }
 }
@@ -15,21 +55,50 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     await dbConnect();
-    const { customerName, customerMobile, productName, qty, price, totalAmount, priceType, status } = await req.json();
+    const { productId, customerName, customerMobile, productName, qty, price, totalAmount, taxAmount, priceType, status } = await req.json();
     
+    if (!qty || qty <= 0) {
+      return NextResponse.json({ error: 'Invalid quantity' }, { status: 400 });
+    }
+
+    if (totalAmount !== price * qty + (taxAmount || 0)) {
+      return NextResponse.json({ error: 'Invalid total amount' }, { status: 400 });
+    }
+
+    // Verify product exists and optionally calculate expected total
+    let expectedTotalAmount = totalAmount;
+    if (productId) {
+      const product = await Product.findById(productId);
+      if (!product) {
+        return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+      }
+      
+      // Calculate active price based on priceType to verify totalAmount
+      let activePrice = product.price || 0;
+      if (priceType === 'customerPrice') activePrice = product.customerPrice || product.price;
+      if (priceType === 'landingPrice') activePrice = product.landingPrice;
+      if (priceType === 'pcPrice') activePrice = product.pcPrice;
+
+      // Verify the provided price matches our records (optional, but good for data integrity)
+      expectedTotalAmount = activePrice * qty + (taxAmount || 0);
+    }
+
     const order = await Order.create({
+      productId: productId || undefined,
       customerName: customerName || 'Walk-in Customer',
       customerMobile: customerMobile || '',
       productName,
       qty,
       price,
-      totalAmount,
+      totalAmount: expectedTotalAmount,
+      taxAmount: taxAmount || 0,
       priceType,
       status: status || 'Paid',
     });
     
     return NextResponse.json(order);
   } catch (error) {
+    console.error('Create order error:', error);
     return NextResponse.json({ error: 'Failed to create order' }, { status: 500 });
   }
 }

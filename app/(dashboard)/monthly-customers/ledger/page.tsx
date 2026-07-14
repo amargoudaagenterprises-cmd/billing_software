@@ -10,7 +10,7 @@ function CustomerLedgerContent() {
   const searchParams = useSearchParams();
   const id = searchParams.get('id');
   const router = useRouter();
-  const { products, showToast, setProductLocally } = useStore();
+  const { products, showToast, setProductLocally, addScanLogLocally } = useStore();
   
   const [customer, setCustomer] = useState<MonthlyCustomer | null>(null);
   const [purchases, setPurchases] = useState<MonthlyPurchase[]>([]);
@@ -22,7 +22,8 @@ function CustomerLedgerContent() {
   const [scanOutBarcode, setScanOutBarcode] = useState('');
   const [adding, setAdding] = useState(false);
   const [billing, setBilling] = useState(false);
-  const [generatedBill, setGeneratedBill] = useState<any>(null);
+  const [applyTax, setApplyTax] = useState(false);
+  const [generatedBill, setGeneratedBill] = useState<{ order: any, purchases: any[] } | null>(null);
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
@@ -114,10 +115,14 @@ function CustomerLedgerContent() {
     if (!confirm('Are you sure you want to generate the final bill for all unpaid items? This will mark them as Paid.')) return;
     setBilling(true);
     try {
-      const res = await fetch(`/api/monthly-customers/${id}/generate-bill`, { method: 'POST' });
+      const res = await fetch(`/api/monthly-customers/${id}/generate-bill`, { 
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ applyTax })
+      });
       if (res.ok) {
         const data = await res.json();
-        setGeneratedBill(data.order);
+        setGeneratedBill({ order: data.order, purchases: data.purchases });
         // Refresh purchases to show them as paid
         fetchLedger();
         showToast('Bill generated successfully!', 'success');
@@ -129,6 +134,34 @@ function CustomerLedgerContent() {
       showToast('Failed to generate bill', 'error');
     } finally {
       setBilling(false);
+    }
+  };
+
+  const handleDeletePurchase = async (purchaseId: string) => {
+    if (!confirm('Are you sure you want to delete this purchase? This will restore the stock for this product.')) return;
+    
+    try {
+      const res = await fetch(`/api/monthly-customers/${id}/purchases/${purchaseId}`, {
+        method: 'DELETE'
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setPurchases(prev => prev.filter(p => p.id !== purchaseId));
+        if (data.product) setProductLocally(data.product);
+        if (data.log) addScanLogLocally(data.log);
+        
+        // Also update local customer totalPurchasedQty if needed (though it's just visually used in header, a full refetch is safer if we want strict accuracy, but local update is faster)
+        if (customer) {
+          setCustomer({ ...customer, totalPurchasedQty: Math.max(0, (customer.totalPurchasedQty || 0) - (purchases.find(p => p.id === purchaseId)?.qty || 0)) });
+        }
+        
+        showToast('Purchase deleted and stock restored!', 'success');
+      } else {
+        const err = await res.json();
+        showToast(err.error || 'Failed to delete purchase', 'error');
+      }
+    } catch (e) {
+      showToast('An error occurred', 'error');
     }
   };
 
@@ -243,9 +276,23 @@ function CustomerLedgerContent() {
                   <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 42, color: 'var(--red)', letterSpacing: 1 }}>₹{unpaidTotal.toLocaleString('en-IN')}</div>
                   <div style={{ fontSize: 12, color: 'var(--text2)' }}>{unpaidPurchases.length} items on tab</div>
                 </div>
-                <Button variant="red" disabled={unpaidPurchases.length === 0 || billing} onClick={handleGenerateBill}>
-                  {billing ? 'Generating...' : 'Generate Final Bill'}
-                </Button>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 12 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <input 
+                      type="checkbox" 
+                      id="applyTaxMonthly" 
+                      checked={applyTax} 
+                      onChange={(e) => setApplyTax(e.target.checked)} 
+                      style={{ width: 16, height: 16, cursor: 'pointer' }}
+                    />
+                    <label htmlFor="applyTaxMonthly" style={{ fontSize: 14, cursor: 'pointer', fontWeight: 500, color: 'var(--text)' }}>
+                      Apply 18% GST
+                    </label>
+                  </div>
+                  <Button variant="red" disabled={unpaidPurchases.length === 0 || billing} onClick={handleGenerateBill}>
+                    {billing ? 'Generating...' : 'Generate Final Bill'}
+                  </Button>
+                </div>
               </div>
 
               {generatedBill && (
@@ -262,12 +309,12 @@ function CustomerLedgerContent() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 40 }}>
                       <div>
                         <p style={{ margin: '0 0 4px', color: '#333', fontSize: 13 }}>Bill To (Monthly Tab):</p>
-                        <p style={{ margin: 0, fontWeight: 700, fontSize: 14, color: '#000' }}>{generatedBill.customerName}</p>
-                        {generatedBill.customerMobile && <p style={{ margin: '2px 0 0', color: '#333', fontSize: 13 }}>+91 {generatedBill.customerMobile}</p>}
+                        <p style={{ margin: 0, fontWeight: 700, fontSize: 14, color: '#000' }}>{generatedBill.order.customerName}</p>
+                        {generatedBill.order.customerMobile && <p style={{ margin: '2px 0 0', color: '#333', fontSize: 13 }}>+91 {generatedBill.order.customerMobile}</p>}
                       </div>
                       <div style={{ textAlign: 'right', color: '#333', fontSize: 13, lineHeight: '1.6' }}>
-                        <div>Invoice Date: {new Date(generatedBill.time).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' })}</div>
-                        <div>Time: {new Date(generatedBill.time).toLocaleTimeString('en-US', { hour: '2-digit', minute:'2-digit' })}</div>
+                        <div>Invoice Date: {new Date(generatedBill.order.time).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' })}</div>
+                        <div>Time: {new Date(generatedBill.order.time).toLocaleTimeString('en-US', { hour: '2-digit', minute:'2-digit' })}</div>
                       </div>
                     </div>
 
@@ -277,16 +324,20 @@ function CustomerLedgerContent() {
                       <thead>
                         <tr>
                           <th style={{ padding: '12px 0', textAlign: 'left', fontSize: 13, fontWeight: 700, color: '#000' }}>Description</th>
-                          <th style={{ padding: '12px 0', textAlign: 'center', fontSize: 13, fontWeight: 700, color: '#000' }}>Items</th>
+                          <th style={{ padding: '12px 0', textAlign: 'center', fontSize: 13, fontWeight: 700, color: '#000' }}>Unit Price</th>
+                          <th style={{ padding: '12px 0', textAlign: 'center', fontSize: 13, fontWeight: 700, color: '#000' }}>Qty</th>
                           <th style={{ padding: '12px 0', textAlign: 'right', fontSize: 13, fontWeight: 700, color: '#000' }}>Subtotal</th>
                         </tr>
                       </thead>
                       <tbody>
-                        <tr>
-                          <td style={{ padding: '12px 0', fontSize: 13, color: '#333' }}>{generatedBill.productName}</td>
-                          <td style={{ padding: '12px 0', textAlign: 'center', fontSize: 13, color: '#333' }}>{generatedBill.qty}</td>
-                          <td style={{ padding: '12px 0', textAlign: 'right', fontSize: 13, color: '#333' }}>{generatedBill.totalAmount.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
-                        </tr>
+                        {generatedBill.purchases.map((purchase: any, i: number) => (
+                          <tr key={i} style={{ borderBottom: i !== generatedBill.purchases.length - 1 ? '1px solid #f5f5f5' : 'none' }}>
+                            <td style={{ padding: '12px 0', fontSize: 13, color: '#333' }}>{purchase.productName}</td>
+                            <td style={{ padding: '12px 0', textAlign: 'center', fontSize: 13, color: '#333' }}>{purchase.price.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
+                            <td style={{ padding: '12px 0', textAlign: 'center', fontSize: 13, color: '#333' }}>{purchase.qty}</td>
+                            <td style={{ padding: '12px 0', textAlign: 'right', fontSize: 13, color: '#333' }}>{purchase.total.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
+                          </tr>
+                        ))}
                       </tbody>
                     </table>
                   </div>
@@ -294,9 +345,19 @@ function CustomerLedgerContent() {
 
                     <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 60 }}>
                       <div style={{ width: '220px', textAlign: 'right', fontSize: 13, color: '#333', lineHeight: '1.8' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span>Subtotal:</span>
+                          <span>₹{(generatedBill.order.totalAmount - (generatedBill.order.taxAmount || 0)).toLocaleString('en-IN', {minimumFractionDigits: 2})}</span>
+                        </div>
+                        {generatedBill.order.taxAmount > 0 && (
+                          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                            <span>TAX (18%):</span>
+                            <span>₹{generatedBill.order.taxAmount.toLocaleString('en-IN', {minimumFractionDigits: 2})}</span>
+                          </div>
+                        )}
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: 15, color: '#000', marginTop: 4 }}>
-                          <span>Total Paid:</span>
-                          <span>₹{generatedBill.totalAmount.toLocaleString('en-IN', {minimumFractionDigits: 2})}</span>
+                          <span>Grand Total:</span>
+                          <span>₹{generatedBill.order.totalAmount.toLocaleString('en-IN', {minimumFractionDigits: 2})}</span>
                         </div>
                       </div>
                     </div>
@@ -337,9 +398,25 @@ function CustomerLedgerContent() {
                       </td>
                       <td style={tdMonoStyle}>{p.qty}</td>
                       <td style={tdMonoStyle}>₹{p.price.toLocaleString('en-IN')}</td>
-                      <td style={tdMonoStyle}><span style={{ color: p.status === 'Unpaid' ? 'var(--red)' : 'var(--text)' }}>₹{p.total.toLocaleString('en-IN')}</span></td>
+                      <td style={tdMonoStyle}>
+                        <div style={{ color: p.status === 'Unpaid' ? 'var(--red)' : 'var(--text)' }}>
+                          ₹{p.total.toLocaleString('en-IN')}
+                        </div>
+                        {p.taxAmount > 0 && (
+                          <div style={{ fontSize: 11, color: 'var(--red)' }}>
+                            +₹{p.taxAmount.toLocaleString('en-IN')} Tax
+                          </div>
+                        )}
+                      </td>
                       <td style={tdStyle}>
-                        <Pill variant={p.status === 'Paid' ? 'ok' : 'out'}>{p.status}</Pill>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <Pill variant={p.status === 'Paid' ? 'ok' : 'out'}>{p.status}</Pill>
+                          {p.status === 'Unpaid' && (
+                            <Button variant="red" size="sm" onClick={() => handleDeletePurchase(p.id)} style={{ padding: '0 8px', minWidth: 'auto', marginLeft: 'auto' }} title="Delete Purchase">
+                              🗑
+                            </Button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}

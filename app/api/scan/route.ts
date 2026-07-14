@@ -18,6 +18,10 @@ export async function POST(req: Request) {
     await dbConnect();
     const { productId, type, qty, customer } = await req.json();
     
+    if (!qty || qty <= 0) {
+      return NextResponse.json({ error: 'Quantity must be greater than 0' }, { status: 400 });
+    }
+
     const product = await Product.findById(productId);
     if (!product) return NextResponse.json({ error: 'Product not found' }, { status: 404 });
     

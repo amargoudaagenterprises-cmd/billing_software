@@ -48,6 +48,7 @@ export interface MonthlyPurchase {
   priceType: string;
   price: number;
   total: number;
+  taxAmount?: number;
   status: 'Unpaid' | 'Paid';
   billId?: string;
   createdAt: Date;

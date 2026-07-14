@@ -9,6 +9,7 @@ import {
 } from '@/components/ui';
 
 interface Bill {
+  productId?: string;
   productName: string;
   qty: number;
   price: number;
@@ -17,6 +18,7 @@ interface Bill {
   priceType: string;
   time: Date;
   id?: string;
+  taxAmount?: number;
 }
 
 export default function OutScanPage() {
@@ -26,6 +28,7 @@ export default function OutScanPage() {
   const [scanOutQty, setScanOutQty] = useState('1');
   const [selectedPriceType, setSelectedPriceType] = useState<'customerPrice' | 'landingPrice' | 'pcPrice'>('customerPrice');
   const [scanOutBarcode, setScanOutBarcode] = useState('');
+  const [applyTax, setApplyTax] = useState(false);
   const [customer, setCustomer] = useState('');
   const [mobile, setMobile] = useState('');
   const [bill, setBill] = useState<Bill | null>(null);
@@ -89,19 +92,24 @@ export default function OutScanPage() {
       const result = await doOutscan(id, qty, custStr);
       if (!result) { showToast(`Not enough stock!`, 'error'); return; }
       
-      // Save order as Unpaid immediately
+      const subtotal = activePrice * qty;
+      const taxAmount = applyTax ? subtotal * 0.18 : 0;
+      const finalTotal = subtotal + taxAmount;
+
       let orderId = undefined;
       try {
         const res = await fetch('/api/orders', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            productId: id,
             customerName: custName,
             customerMobile: custMobile,
             productName: result.product.name,
             qty,
             price: activePrice,
-            totalAmount: activePrice * qty,
+            totalAmount: finalTotal,
+            taxAmount,
             priceType: selectedPriceType,
             status: 'Unpaid',
           })
@@ -114,7 +122,7 @@ export default function OutScanPage() {
         console.error('Failed to create unpaid order', e);
       }
 
-      setBill({ productName: result.product.name, price: activePrice, qty, customer: custName, customerMobile: custMobile, priceType: selectedPriceType, time: new Date(), id: orderId });
+      setBill({ productId: id, productName: result.product.name, price: activePrice, qty, customer: custName, customerMobile: custMobile, priceType: selectedPriceType, time: new Date(), id: orderId, taxAmount });
       if (result.product.inscans - qty === 0) showToast(`${result.product.name.split(' ').slice(0, 3).join(' ')} In-scan Qty is now ZERO`, 'error');
       else if (result.product.inscans - qty <= 5) showToast(`Low In-scan Qty warning: only ${result.product.inscans - qty} left`, 'warn');
       else showToast('Out-scanned successfully. Bill generated.', 'success');
@@ -149,12 +157,14 @@ export default function OutScanPage() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            productId: bill.productId,
             customerName: bill.customer,
             customerMobile: bill.customerMobile,
             productName: bill.productName,
             qty: bill.qty,
             price: bill.price,
-            totalAmount: bill.price * bill.qty,
+            totalAmount: (bill.price * bill.qty) + (bill.taxAmount || 0),
+            taxAmount: bill.taxAmount || 0,
             priceType: bill.priceType,
             status: 'Paid',
           })
@@ -279,15 +289,42 @@ export default function OutScanPage() {
               if (selectedProd) {
                 const q = parseInt(scanOutQty) || 1;
                 const activePrice = selectedProd[selectedPriceType] || selectedProd.price || 0;
+                const sub = activePrice * q;
+                const tax = applyTax ? sub * 0.18 : 0;
                 return (
-                  <div style={{ marginBottom: 16, padding: '12px 16px', background: 'var(--bg3)', borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', border: '1px solid var(--border)' }}>
-                    <span style={{ fontSize: 12, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: 1 }}>Estimated Total</span>
-                    <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 24, color: 'var(--gold)', letterSpacing: 1 }}>₹{(activePrice * q).toLocaleString('en-IN')}</span>
+                  <div style={{ marginBottom: 16, padding: '12px 16px', background: 'var(--bg3)', borderRadius: 8, border: '1px solid var(--border)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: tax ? 4 : 0 }}>
+                      <span style={{ fontSize: 12, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: 1 }}>Subtotal</span>
+                      <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 20, color: 'var(--text2)', letterSpacing: 1 }}>₹{sub.toLocaleString('en-IN')}</span>
+                    </div>
+                    {tax > 0 && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                        <span style={{ fontSize: 12, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: 1 }}>Tax (18%)</span>
+                        <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 16, color: 'var(--red)', letterSpacing: 1 }}>+₹{tax.toLocaleString('en-IN')}</span>
+                      </div>
+                    )}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: tax ? '1px solid var(--border)' : 'none', paddingTop: tax ? 4 : 0 }}>
+                      <span style={{ fontSize: 12, color: 'var(--gold)', textTransform: 'uppercase', letterSpacing: 1 }}>Final Total</span>
+                      <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 24, color: 'var(--gold)', letterSpacing: 1 }}>₹{(sub + tax).toLocaleString('en-IN')}</span>
+                    </div>
                   </div>
                 );
               }
               return null;
             })()}
+
+            <div style={{ marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <input 
+                type="checkbox" 
+                id="applyTax" 
+                checked={applyTax} 
+                onChange={(e) => setApplyTax(e.target.checked)} 
+                style={{ width: 16, height: 16, cursor: 'pointer' }}
+              />
+              <label htmlFor="applyTax" style={{ fontSize: 14, cursor: 'pointer', fontWeight: 500, color: 'var(--text)' }}>
+                Apply 18% GST to Bill
+              </label>
+            </div>
 
             <Button variant="red" fullWidth onClick={handleOutscan} style={{ marginBottom: 14 }}>
               ▲ Confirm Out-Scan & Bill
@@ -352,12 +389,12 @@ export default function OutScanPage() {
                         <span>₹{(bill.price * bill.qty).toLocaleString('en-IN', {minimumFractionDigits: 2})}</span>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span>TAX(0%):</span>
-                        <span>₹0.00</span>
+                        <span>TAX (18%):</span>
+                        <span>₹{(bill.taxAmount || 0).toLocaleString('en-IN', {minimumFractionDigits: 2})}</span>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: 15, color: '#000', marginTop: 4 }}>
                         <span>Total:</span>
-                        <span>₹{(bill.price * bill.qty).toLocaleString('en-IN', {minimumFractionDigits: 2})}</span>
+                        <span>₹{((bill.price * bill.qty) + (bill.taxAmount || 0)).toLocaleString('en-IN', {minimumFractionDigits: 2})}</span>
                       </div>
                     </div>
                   </div>

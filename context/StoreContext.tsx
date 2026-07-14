@@ -22,6 +22,7 @@ interface StoreContextValue {
   isSidebarOpen: boolean;
   setIsSidebarOpen: (open: boolean) => void;
   setProductLocally: (product: Product) => void;
+  addScanLogLocally: (log: ScanLogEntry) => void;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
@@ -169,6 +170,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setProducts(prev => prev.map(p => p.id === product.id ? product : p));
   }, []);
 
+  const addScanLogLocally = useCallback((log: ScanLogEntry) => {
+    setScanLog(prev => [{ ...log, time: new Date(log.time) }, ...prev]);
+  }, []);
+
   return (
     <StoreContext.Provider value={{
       products, scanLog, toast, lowThresh: LOW_THRESH, isLoading,
@@ -176,6 +181,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       doInscan, doOutscan, showToast, lowProducts,
       isSidebarOpen, setIsSidebarOpen,
       setProductLocally,
+      addScanLogLocally,
     }}>
       {children}
     </StoreContext.Provider>
