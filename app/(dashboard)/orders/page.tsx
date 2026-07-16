@@ -44,26 +44,6 @@ export default function OrdersPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this order? This will restore the stock for this product.')) return;
-    
-    try {
-      const res = await fetch(`/api/orders/${id}`, {
-        method: 'DELETE'
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setOrders(prev => prev.filter(o => o._id !== id));
-        if (data.product) setProductLocally(data.product);
-        if (data.log) addScanLogLocally(data.log);
-        showToast('Order deleted and stock restored!', 'success');
-      } else {
-        showToast('Failed to delete order', 'error');
-      }
-    } catch (e) {
-      showToast('An error occurred', 'error');
-    }
-  };
 
   useEffect(() => {
     async function fetchOrders() {
@@ -126,13 +106,7 @@ export default function OrdersPage() {
                           Mark Paid
                         </Button>
                       )}
-                      {!order.isMonthlyPurchase && (
-                        <div title="Delete Order" style={{ marginLeft: 'auto' }}>
-                          <Button variant="red" size="sm" onClick={() => handleDelete(order._id)} style={{ padding: '0 8px', minWidth: 'auto' }}>
-                            🗑
-                          </Button>
-                        </div>
-                      )}
+
                     </div>
                   </td>
                 </tr>

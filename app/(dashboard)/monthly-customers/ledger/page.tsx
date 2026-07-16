@@ -137,33 +137,6 @@ function CustomerLedgerContent() {
     }
   };
 
-  const handleDeletePurchase = async (purchaseId: string) => {
-    if (!confirm('Are you sure you want to delete this purchase? This will restore the stock for this product.')) return;
-    
-    try {
-      const res = await fetch(`/api/monthly-customers/${id}/purchases/${purchaseId}`, {
-        method: 'DELETE'
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setPurchases(prev => prev.filter(p => p.id !== purchaseId));
-        if (data.product) setProductLocally(data.product);
-        if (data.log) addScanLogLocally(data.log);
-        
-        // Also update local customer totalPurchasedQty if needed (though it's just visually used in header, a full refetch is safer if we want strict accuracy, but local update is faster)
-        if (customer) {
-          setCustomer({ ...customer, totalPurchasedQty: Math.max(0, (customer.totalPurchasedQty || 0) - (purchases.find(p => p.id === purchaseId)?.qty || 0)) });
-        }
-        
-        showToast('Purchase deleted and stock restored!', 'success');
-      } else {
-        const err = await res.json();
-        showToast(err.error || 'Failed to delete purchase', 'error');
-      }
-    } catch (e) {
-      showToast('An error occurred', 'error');
-    }
-  };
 
   if (loading || !customer) {
     return <div style={{ padding: 40, textAlign: 'center', color: 'var(--text3)' }}>Loading ledger...</div>;
@@ -411,13 +384,7 @@ function CustomerLedgerContent() {
                       <td style={tdStyle}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           <Pill variant={p.status === 'Paid' ? 'ok' : 'out'}>{p.status}</Pill>
-                          {p.status === 'Unpaid' && (
-                            <div title="Delete Purchase" style={{ marginLeft: 'auto' }}>
-                              <Button variant="red" size="sm" onClick={() => handleDeletePurchase(p.id)} style={{ padding: '0 8px', minWidth: 'auto' }}>
-                                🗑
-                              </Button>
-                            </div>
-                          )}
+
                         </div>
                       </td>
                     </tr>
