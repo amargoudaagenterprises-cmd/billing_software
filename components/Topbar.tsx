@@ -4,20 +4,21 @@ import { useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useStore } from '@/context/StoreContext';
 
-const labels: Record<string, string> = {
-  '/': 'Dashboard',
-  '/products': 'Products',
-  '/monthly-customers': 'Monthly Customers',
-  '/in-scan': 'In-Scan Center',
-  '/out-scan': 'Out-Scan Center',
-  '/audit': 'Audit Logs',
-  '/admin': 'Admin',
+const getLabel = (path: string) => {
+  if (path.startsWith('/monthly-customers')) return 'Monthly Customers';
+  if (path.startsWith('/in-scan')) return 'In-Scan Center';
+  if (path.startsWith('/out-scan')) return 'Out-Scan Center';
+  if (path.startsWith('/products')) return 'Products';
+  if (path.startsWith('/audit')) return 'Audit Logs';
+  if (path.startsWith('/admin')) return 'Admin';
+  if (path === '/') return 'Dashboard';
+  return 'AG Enterprises';
 };
 
 export default function Topbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const label = labels[pathname] ?? 'AG Enterprises';
+  const label = getLabel(pathname);
   const [menuOpen, setMenuOpen] = useState(false);
   const { isSidebarOpen, setIsSidebarOpen, showToast } = useStore();
 
