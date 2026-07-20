@@ -15,7 +15,7 @@ export function Card({ children, style }: { children: ReactNode; style?: CSSProp
 
 export function CardHead({ title, right, style }: { title: string; right?: ReactNode; style?: CSSProperties }) {
   return (
-    <div style={{ padding: '20px 24px 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, ...style }}>
+    <div className="card-head" style={style}>
       <div style={{ fontSize: 11, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '1.5px', color: 'var(--text3)' }}>
         {title}
       </div>
@@ -25,7 +25,7 @@ export function CardHead({ title, right, style }: { title: string; right?: React
 }
 
 export function CardBody({ children, style }: { children: ReactNode; style?: CSSProperties }) {
-  return <div style={{ padding: '20px 24px', ...style }}>{children}</div>;
+  return <div className="card-body" style={style}>{children}</div>;
 }
 
 /* ── Button ── */
@@ -163,12 +163,7 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
   return (
     <div style={{ marginBottom: 28, display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 14 }}>
       <div>
-        <h1 style={{
-          fontFamily: "'Bebas Neue', sans-serif", fontSize: 42, letterSpacing: 1.5,
-          background: 'linear-gradient(135deg, var(--text) 40%, var(--gold-light))',
-          WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
-          backgroundClip: 'text', lineHeight: 1,
-        }}>
+        <h1 className="page-title">
           {title}
         </h1>
         {subtitle && <p style={{ fontSize: 13.5, color: 'var(--text2)', marginTop: 6 }}>{subtitle}</p>}

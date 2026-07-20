@@ -166,7 +166,7 @@ function CustomerLedgerContent() {
         }
       `}</style>
       
-      <div className="animate-fade-up">
+      <div className="animate-fade-up mt-2">
         <PageHeader 
           title={`Ledger: ${customer.name}`} 
           subtitle={`${customer.mobile ? `+91 ${customer.mobile}` : 'Monthly Customer Tab'} • Total Purchased Items: ${customer.totalPurchasedQty || 0}`}
@@ -271,7 +271,7 @@ function CustomerLedgerContent() {
               {generatedBill && (
                 <div id="print-bill-area" className="animate-fade-up" style={{ marginTop: 24 }}>
                   <div className="generated-bill-title" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, color: 'var(--text3)', marginBottom: 8 }}>Generated Consolidated Bill</div>
-                  <div style={{ background: '#fff', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '40px', color: '#000', boxShadow: '0 8px 30px rgba(0,0,0,0.04)', fontFamily: "'DM Sans', sans-serif", overflowX: 'auto' }}>
+                  <div className="bill-preview">
                     <div style={{ display: 'flex', alignItems: 'center', marginBottom: 20 }}>
                       <div style={{ background: '#84cc16', color: '#fff', padding: '6px 10px', borderRadius: 4, fontWeight: 800, fontSize: 18, marginRight: 8, fontStyle: 'italic' }}>AG</div>
                       <div style={{ fontSize: 24, fontWeight: 800, color: '#3b82f6', letterSpacing: 1 }}>ENTERPRISES</div>
@@ -279,7 +279,7 @@ function CustomerLedgerContent() {
                     
                     <div style={{ borderBottom: '1px solid #eee', marginBottom: 20 }}></div>
 
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 40 }}>
+                    <div className="bill-flex-row" style={{ marginBottom: 40 }}>
                       <div>
                         <p style={{ margin: '0 0 4px', color: '#333', fontSize: 13 }}>Bill To (Monthly Tab):</p>
                         <p style={{ margin: 0, fontWeight: 700, fontSize: 14, color: '#000' }}>{generatedBill.order.customerName}</p>
@@ -335,9 +335,17 @@ function CustomerLedgerContent() {
                       </div>
                     </div>
                     <div style={{ borderBottom: '1px solid #eee', marginBottom: 20 }}></div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#333', lineHeight: '1.5' }}>
-                      <div style={{ fontWeight: 700, color: '#000' }}>AG Enterprises</div>
-                      <div style={{ textAlign: 'right' }}>Payment: Cash / UPI</div>
+                    <div className="bill-flex-row" style={{ alignItems: 'flex-end', fontSize: 11, color: '#555', lineHeight: '1.6' }}>
+                      <div>
+                        <div style={{ fontWeight: 800, color: '#000', fontSize: 13, marginBottom: 4 }}>AG Enterprises</div>
+                        <div>Opp. Government Hospital, Near Union Bank,</div>
+                        <div>Saidapur, Karnataka 585221</div>
+                        <div style={{ marginTop: 4, color: '#333' }}><strong>Phone:</strong> +91 86604 11135</div>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <div style={{ fontWeight: 600, color: '#333', marginBottom: 2 }}>Payment details:</div>
+                        <div>Cash / UPI</div>
+                      </div>
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 10, marginTop: 10 }} id="print-bill-buttons">
