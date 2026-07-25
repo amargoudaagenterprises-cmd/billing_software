@@ -44,6 +44,24 @@ export default function OrdersPage() {
     }
   };
 
+  const handleMarkUnpaid = async (id: string) => {
+    try {
+      const res = await fetch(`/api/orders/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'Unpaid' })
+      });
+      if (res.ok) {
+        setOrders(prev => prev.map(o => o._id === id ? { ...o, status: 'Unpaid' } : o));
+        showToast('Order marked as Unpaid!', 'success');
+      } else {
+        showToast('Failed to mark order as unpaid', 'error');
+      }
+    } catch (e) {
+      showToast('An error occurred', 'error');
+    }
+  };
+
 
   useEffect(() => {
     async function fetchOrders() {
@@ -101,9 +119,14 @@ export default function OrdersPage() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <Pill variant={order.status === 'Paid' ? 'ok' : 'out'}>{order.status}</Pill>
                       {order.isMonthlyPurchase && <Pill variant="in">Monthly Tab</Pill>}
-                      {order.status === 'Unpaid' && !order.isMonthlyPurchase && (
+                      {order.status === 'Unpaid' && (
                         <Button variant="green" size="sm" onClick={() => handleMarkPaid(order._id)}>
                           Mark Paid
+                        </Button>
+                      )}
+                      {order.status === 'Paid' && (
+                        <Button variant="red" size="sm" onClick={() => handleMarkUnpaid(order._id)}>
+                          Mark Unpaid
                         </Button>
                       )}
 

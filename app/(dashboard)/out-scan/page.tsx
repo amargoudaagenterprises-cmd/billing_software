@@ -200,7 +200,7 @@ export default function OutScanPage() {
             background: #fff !important;
           }
           /* Hide all app layout wrappers and headers */
-          header, nav, aside, .sidebar, .topbar, .page-header {
+          header, nav, aside, .sidebar, .topbar-container, .page-header {
             display: none !important;
           }
           .main-content, .content-area {

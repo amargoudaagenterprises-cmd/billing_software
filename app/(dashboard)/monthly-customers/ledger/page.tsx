@@ -166,7 +166,7 @@ function CustomerLedgerContent() {
         }
       `}</style>
       
-      <div className="animate-fade-up mt-2">
+      <div className="animate-fade-up">
         <PageHeader 
           title={`Ledger: ${customer.name}`} 
           subtitle={`${customer.mobile ? `+91 ${customer.mobile}` : 'Monthly Customer Tab'} • Total Purchased Items: ${customer.totalPurchasedQty || 0}`}

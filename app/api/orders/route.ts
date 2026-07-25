@@ -32,7 +32,7 @@ export async function GET() {
       productName: p.productName,
       qty: p.qty,
       price: p.price,
-      totalAmount: p.total,
+      totalAmount: p.total + (p.taxAmount || 0),
       taxAmount: p.taxAmount || 0,
       priceType: p.priceType,
       status: p.status,

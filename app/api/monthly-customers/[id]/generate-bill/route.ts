@@ -41,7 +41,6 @@ export async function POST(req: Request, { params }: any) {
     if (applyTax) {
       await Promise.all(unpaidPurchases.map(p => {
         p.taxAmount = p.total * 0.18;
-        p.total = p.total + p.taxAmount;
         p.status = 'Paid';
         p.billId = order._id as any;
         return p.save();

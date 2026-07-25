@@ -3,6 +3,7 @@ import dbConnect from '@/lib/mongodb';
 import Order from '@/models/Order';
 import Product from '@/models/Product';
 import ScanLog from '@/models/ScanLog';
+import MonthlyPurchase from '@/models/MonthlyPurchase';
 
 export async function PUT(req: Request, { params }: any) {
   try {
@@ -10,7 +11,11 @@ export async function PUT(req: Request, { params }: any) {
     const { id } = await params;
     const { status } = await req.json();
     
-    const order = await Order.findByIdAndUpdate(id, { status }, { new: true });
+    let order = await Order.findByIdAndUpdate(id, { status }, { new: true });
+    if (!order) {
+      order = await MonthlyPurchase.findByIdAndUpdate(id, { status }, { new: true });
+    }
+    
     if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     
     return NextResponse.json(order);

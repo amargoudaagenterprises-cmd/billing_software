@@ -52,21 +52,21 @@ export default function Sidebar() {
             Management
           </div>
           {navItems.slice(0, 3).map(item => (
-            <NavLink key={item.href} item={item} active={pathname === item.href} badgeCount={0} />
+            <NavLink key={item.href} item={item} active={pathname === item.href} badgeCount={0} onClick={() => setIsSidebarOpen(false)} />
           ))}
 
           <div style={{ fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--text3)', padding: '8px 12px', marginBottom: 4, marginTop: 16 }}>
             Operations
           </div>
           {navItems.slice(3, 7).map(item => (
-            <NavLink key={item.href} item={item} active={pathname === item.href} badgeCount={item.badge ? lowProducts.length : 0} />
+            <NavLink key={item.href} item={item} active={pathname === item.href} badgeCount={item.badge ? lowProducts.length : 0} onClick={() => setIsSidebarOpen(false)} />
           ))}
 
           <div style={{ fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--text3)', padding: '8px 12px', marginBottom: 4, marginTop: 16 }}>
             System
           </div>
           {navItems.slice(7).map(item => (
-            <NavLink key={item.href} item={item} active={pathname === item.href} badgeCount={0} />
+            <NavLink key={item.href} item={item} active={pathname === item.href} badgeCount={0} onClick={() => setIsSidebarOpen(false)} />
           ))}
         </nav>
 
@@ -99,9 +99,9 @@ export default function Sidebar() {
   );
 }
 
-function NavLink({ item, active, badgeCount }: { item: typeof navItems[0]; active: boolean; badgeCount: number }) {
+function NavLink({ item, active, badgeCount, onClick }: { item: typeof navItems[0]; active: boolean; badgeCount: number; onClick?: () => void }) {
   return (
-    <Link href={item.href} style={{ textDecoration: 'none' }}>
+    <Link href={item.href} style={{ textDecoration: 'none' }} onClick={onClick}>
       <div style={{
         display: 'flex', alignItems: 'center', gap: 10,
         padding: '10px 12px', borderRadius: 8,
