@@ -91,6 +91,7 @@ export default function Sidebar() {
               onClick={() => confirm('Logout from AG Enterprises?')}
               style={{ background: 'none', border: 'none', color: 'var(--text3)', cursor: 'pointer', fontSize: 15, transition: 'color 0.18s' }}
               title="Logout"
+              suppressHydrationWarning
             >⎋</button>
           </div>
         </div>

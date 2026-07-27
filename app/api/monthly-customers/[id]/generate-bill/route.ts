@@ -36,6 +36,14 @@ export async function POST(req: Request, { params }: any) {
       taxAmount: taxAmount,
       priceType: 'monthlyBundle',
       status: 'Paid',
+      items: unpaidPurchases.map(p => ({
+        productId: p.productId,
+        productName: p.productName,
+        qty: p.qty,
+        price: p.price,
+        total: p.total,
+        priceType: p.priceType
+      }))
     });
 
     if (applyTax) {

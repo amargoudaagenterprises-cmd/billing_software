@@ -37,7 +37,8 @@ export async function GET() {
       priceType: p.priceType,
       status: p.status,
       time: p.createdAt,
-      isMonthlyPurchase: true
+      isMonthlyPurchase: true,
+      items: []
     }));
 
     // Combine, sort by time descending, and limit to 100
@@ -55,14 +56,22 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     await dbConnect();
-    const { productId, customerName, customerMobile, productName, qty, price, totalAmount, taxAmount, priceType, status } = await req.json();
+    const { productId, customerName, customerMobile, productName, qty, price, totalAmount, taxAmount, priceType, status, items } = await req.json();
     
     if (!qty || qty <= 0) {
       return NextResponse.json({ error: 'Invalid quantity' }, { status: 400 });
     }
 
-    if (totalAmount !== price * qty + (taxAmount || 0)) {
-      return NextResponse.json({ error: 'Invalid total amount' }, { status: 400 });
+    if (items && items.length > 0) {
+      // For multi-item carts, 'price' holds the subtotal of all items.
+      if (totalAmount !== price + (taxAmount || 0)) {
+        return NextResponse.json({ error: 'Invalid total amount for multi-item order' }, { status: 400 });
+      }
+    } else {
+      // For single items, 'price' is the unit price.
+      if (totalAmount !== price * qty + (taxAmount || 0)) {
+        return NextResponse.json({ error: 'Invalid total amount' }, { status: 400 });
+      }
     }
 
     // Verify product exists and optionally calculate expected total
@@ -75,9 +84,10 @@ export async function POST(req: Request) {
       
       // Calculate active price based on priceType to verify totalAmount
       let activePrice = product.price || 0;
-      if (priceType === 'customerPrice') activePrice = product.customerPrice || product.price;
+      if (priceType === 'customerPrice') activePrice = product.customerPrice ?? product.price ?? 0;
       if (priceType === 'landingPrice') activePrice = product.landingPrice;
-      if (priceType === 'pcPrice') activePrice = product.pcPrice;
+      if (priceType === 'ppPrice') activePrice = product.ppPrice;
+      if (priceType === 'mrpPrice') activePrice = product.mrpPrice;
 
       // Verify the provided price matches our records (optional, but good for data integrity)
       expectedTotalAmount = activePrice * qty + (taxAmount || 0);
@@ -94,6 +104,7 @@ export async function POST(req: Request) {
       taxAmount: taxAmount || 0,
       priceType,
       status: status || 'Paid',
+      items: items || []
     });
     
     return NextResponse.json(order);

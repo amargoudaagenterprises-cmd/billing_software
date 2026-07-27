@@ -6,7 +6,7 @@ const ProductSchema = new mongoose.Schema({
   name: String,
   landingPrice: Number,
   customerPrice: Number,
-  pcPrice: Number,
+  ppPrice: Number,
   qty: Number,
   inscans: Number,
   outscans: Number,

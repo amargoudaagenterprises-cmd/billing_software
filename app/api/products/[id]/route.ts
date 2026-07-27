@@ -14,7 +14,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       updateData.customerPrice = body.customerPrice;
       updateData.price = body.customerPrice;
     }
-    if (body.pcPrice !== undefined) updateData.pcPrice = body.pcPrice;
+    if (body.ppPrice !== undefined) updateData.ppPrice = body.ppPrice;
+    if (body.mrpPrice !== undefined) updateData.mrpPrice = body.mrpPrice;
     if (body.qty !== undefined) updateData.qty = body.qty;
     if (body.vendor !== undefined) updateData.vendor = body.vendor;
 

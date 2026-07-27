@@ -5,7 +5,8 @@ export interface IProduct extends Document {
   price: number;
   landingPrice: number;
   customerPrice: number;
-  pcPrice: number;
+  ppPrice: number;
+  mrpPrice: number;
   qty: number;
   inscans: number;
   outscans: number;
@@ -18,7 +19,8 @@ const ProductSchema: Schema = new Schema({
   price: { type: Number, required: true },
   landingPrice: { type: Number, required: true, default: 0 },
   customerPrice: { type: Number, required: true, default: 0 },
-  pcPrice: { type: Number, required: true, default: 0 },
+  ppPrice: { type: Number, required: true, default: 0 },
+  mrpPrice: { type: Number, required: true, default: 0 },
   qty: { type: Number, required: true, default: 0 },
   inscans: { type: Number, required: true, default: 0 },
   outscans: { type: Number, required: true, default: 0 },

@@ -62,8 +62,8 @@ export default function InScanPage() {
       setScanInId('');
       setScanInQty('1');
       setScanInBarcode('');
-    } catch (error) {
-      showToast('In-scan failed', 'error');
+    } catch (error: any) {
+      showToast(error.message || 'In-scan failed', 'error');
     }
   };
 

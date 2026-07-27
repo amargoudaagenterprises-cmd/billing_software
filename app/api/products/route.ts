@@ -9,6 +9,7 @@ export async function GET() {
     const mapped = products.map((p: any) => ({ ...p, id: p._id.toString() }));
     return NextResponse.json(mapped);
   } catch (error) {
+    console.error("Products GET Error:", error);
     return NextResponse.json({ error: 'Failed to fetch products' }, { status: 500 });
   }
 }
@@ -22,7 +23,8 @@ export async function POST(req: Request) {
       price: body.customerPrice || body.price || 0,
       landingPrice: body.landingPrice || 0,
       customerPrice: body.customerPrice || 0,
-      pcPrice: body.pcPrice || 0,
+      ppPrice: body.ppPrice || 0,
+      mrpPrice: body.mrpPrice || 0,
       qty: body.qty,
       inscans: 0,
       outscans: 0,

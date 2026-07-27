@@ -33,9 +33,10 @@ export async function POST(req: Request, { params }: any) {
     });
 
     let activePrice = product.price || 0;
-    if (priceType === 'customerPrice') activePrice = product.customerPrice || product.price;
+    if (priceType === 'customerPrice') activePrice = product.customerPrice ?? product.price ?? 0;
     if (priceType === 'landingPrice') activePrice = product.landingPrice;
-    if (priceType === 'pcPrice') activePrice = product.pcPrice;
+    if (priceType === 'ppPrice') activePrice = product.ppPrice;
+    if (priceType === 'mrpPrice') activePrice = product.mrpPrice;
 
     const purchase = await MonthlyPurchase.create({
       customerId: id,
