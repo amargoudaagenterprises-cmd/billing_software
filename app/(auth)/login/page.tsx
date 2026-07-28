@@ -9,8 +9,8 @@ import Link from 'next/link';
 export default function LoginPage() {
   const router = useRouter();
   const { showToast } = useStore();
-  const [email, setEmail] = useState('admin@AG.in');
-  const [password, setPassword] = useState('admin123');
+  const [email, setEmail] = useState('admin@ag.com');
+  const [password, setPassword] = useState('admin1122');
   const [loading, setLoading] = useState(false);
 
   const [showPassword, setShowPassword] = useState(false);
@@ -69,7 +69,7 @@ export default function LoginPage() {
           <Field label="Email Address">
             <Input
               type="email"
-              placeholder="e.g. admin@AG.in"
+              placeholder="e.g. admin@ag.com"
               value={email}
               onChange={e => setEmail(e.target.value)}
               disabled={loading}

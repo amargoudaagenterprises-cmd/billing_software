@@ -12,6 +12,14 @@ export interface IOrder extends Document {
   priceType?: string;
   status: string;
   time: Date;
+  items?: Array<{
+    productId?: string | mongoose.Types.ObjectId;
+    productName: string;
+    qty: number;
+    price: number;
+    total: number;
+    priceType?: string;
+  }>;
 }
 
 const OrderSchema: Schema = new Schema({
@@ -26,6 +34,14 @@ const OrderSchema: Schema = new Schema({
   priceType: { type: String, required: false },
   status: { type: String, required: true, default: 'Paid' },
   time: { type: Date, default: Date.now },
+  items: [{
+    productId: { type: Schema.Types.ObjectId, ref: 'Product', required: false },
+    productName: { type: String, required: true },
+    qty: { type: Number, required: true },
+    price: { type: Number, required: true },
+    total: { type: Number, required: true },
+    priceType: { type: String, required: false }
+  }]
 }, { timestamps: true });
 
 delete mongoose.models.Order;

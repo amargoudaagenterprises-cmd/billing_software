@@ -11,9 +11,9 @@ interface StoreContextValue {
   toast: ToastState;
   lowThresh: number;
   isLoading: boolean;
-  addProduct: (name: string, landingPrice: number, customerPrice: number, pcPrice: number, qty: number, vendor: string) => Promise<Product | null>;
+  addProduct: (name: string, landingPrice: number, customerPrice: number, ppPrice: number, mrpPrice: number, qty: number, vendor: string) => Promise<Product | null>;
   updateProductQty: (id: string, qty: number) => Promise<void>;
-  updateProduct: (id: string, name: string, landingPrice: number, customerPrice: number, pcPrice: number, qty: number, vendor: string) => Promise<void>;
+  updateProduct: (id: string, name: string, landingPrice: number, customerPrice: number, ppPrice: number, mrpPrice: number, qty: number, vendor: string) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
   doInscan: (productId: string, qty: number) => Promise<void>;
   doOutscan: (productId: string, qty: number, customer: string) => Promise<{ product: Product; qty: number; customer: string } | null>;
@@ -61,12 +61,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setToast(t => (t.id === id ? { ...t, visible: false } : t)), 2800);
   }, []);
 
-  const addProduct = useCallback(async (name: string, landingPrice: number, customerPrice: number, pcPrice: number, qty: number, vendor: string): Promise<Product | null> => {
+  const addProduct = useCallback(async (name: string, landingPrice: number, customerPrice: number, ppPrice: number, mrpPrice: number, qty: number, vendor: string): Promise<Product | null> => {
     try {
       const res = await fetch('/api/products', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, landingPrice, customerPrice, pcPrice, qty, vendor })
+        body: JSON.stringify({ name, landingPrice, customerPrice, ppPrice, mrpPrice, qty, vendor })
       });
       if (res.ok) {
         const p = await res.json();
@@ -96,12 +96,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const updateProduct = useCallback(async (id: string, name: string, landingPrice: number, customerPrice: number, pcPrice: number, qty: number, vendor: string) => {
+  const updateProduct = useCallback(async (id: string, name: string, landingPrice: number, customerPrice: number, ppPrice: number, mrpPrice: number, qty: number, vendor: string) => {
     try {
       const res = await fetch(`/api/products/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, landingPrice, customerPrice, pcPrice, qty, vendor })
+        body: JSON.stringify({ name, landingPrice, customerPrice, ppPrice, mrpPrice, qty, vendor })
       });
       if (res.ok) {
         const updated = await res.json();
@@ -135,7 +135,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setProducts(prev => prev.map(p => p.id === productId ? product : p));
         setScanLog(prev => [{ ...log, time: new Date(log.time) }, ...prev]);
       } else {
-        throw new Error('Inscan failed');
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || 'Inscan failed');
       }
     } catch (e) {
       console.error(e);
@@ -156,7 +157,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setScanLog(prev => [{ ...log, time: new Date(log.time) }, ...prev]);
         return { product, qty, customer };
       } else {
-        throw new Error('Outscan failed');
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || 'Outscan failed');
       }
     } catch (e) {
       console.error(e);

@@ -10,7 +10,7 @@ export interface IUser extends Document {
 const UserSchema: Schema = new Schema({
   name: { type: String, required: true, default: 'Admin' },
   role: { type: String, required: true, default: 'Operator' },
-  email: { type: String, required: true, unique: true },
+  email: { type: String, required: true, unique: true, lowercase: true },
   passwordHash: { type: String, required: true },
 }, { timestamps: true });
 

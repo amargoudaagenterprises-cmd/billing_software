@@ -6,6 +6,15 @@ import { MonthlyCustomer, MonthlyPurchase } from '@/types';
 import { PageHeader, Card, CardHead, CardBody, Button, Table, Field, Input, Select, EmptyState, Pill, tdStyle, tdMonoStyle, Pagination } from '@/components/ui';
 import { useStore } from '@/context/StoreContext';
 
+interface PendingItem {
+  productId: string;
+  productName: string;
+  qty: number;
+  activePrice: number;
+  priceType: 'customerPrice' | 'landingPrice' | 'ppPrice' | 'mrpPrice';
+  subtotal: number;
+}
+
 function CustomerLedgerContent() {
   const searchParams = useSearchParams();
   const id = searchParams.get('id');
@@ -18,12 +27,14 @@ function CustomerLedgerContent() {
 
   const [scanOutId, setScanOutId] = useState('');
   const [scanOutQty, setScanOutQty] = useState('1');
-  const [selectedPriceType, setSelectedPriceType] = useState<'customerPrice' | 'landingPrice' | 'pcPrice'>('customerPrice');
+  const [selectedPriceType, setSelectedPriceType] = useState<'customerPrice' | 'landingPrice' | 'ppPrice' | 'mrpPrice'>('customerPrice');
   const [scanOutBarcode, setScanOutBarcode] = useState('');
   const [adding, setAdding] = useState(false);
   const [billing, setBilling] = useState(false);
   const [applyTax, setApplyTax] = useState(false);
   const [generatedBill, setGeneratedBill] = useState<{ order: any, purchases: any[] } | null>(null);
+
+  const [pendingList, setPendingList] = useState<PendingItem[]>([]);
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
@@ -61,8 +72,8 @@ function CustomerLedgerContent() {
           setScanOutBarcode('');
           return;
         }
-        setScanOutId(p.id);
-        showToast('Barcode recognized! Adjust quantity and add.', 'info');
+        addToPendingList(String(p.id), 1, selectedPriceType);
+        setScanOutBarcode('');
       } else {
         showToast('Product not found for this barcode', 'error');
       }
@@ -71,41 +82,129 @@ function CustomerLedgerContent() {
     }
   };
 
-  const handleAddPurchase = async () => {
-    if (!scanOutId) { showToast('Select a product', 'error'); return; }
-    const qty = parseInt(scanOutQty) || 1;
-    if (qty <= 0) { showToast('Quantity must be at least 1', 'error'); return; }
-
-    const selectedProduct = products.find(p => p.id === scanOutId);
+  const addToPendingList = (productId: string, qty: number, priceType: typeof selectedPriceType) => {
+    const selectedProduct = products.find(p => p.id === productId);
     if (!selectedProduct) return;
-    if (qty > selectedProduct.inscans) {
-      showToast(`Cannot add ${qty}. Only ${selectedProduct.inscans} left in In-scan Qty!`, 'error');
+
+    if (!selectedProduct.isInscanned) {
+      showToast('This product has not been in-scanned yet.', 'error');
       return;
     }
 
-    const activePrice = selectedProduct[selectedPriceType] || selectedProduct.price || 0;
+    const existingItemIndex = pendingList.findIndex(item => item.productId === productId && item.priceType === priceType);
+    const activePrice = selectedProduct[priceType] ?? selectedProduct.price ?? 0;
+    
+    let newQty = qty;
+    if (existingItemIndex >= 0) {
+      newQty = pendingList[existingItemIndex].qty + qty;
+    }
+    
+    if (newQty > selectedProduct.inscans) {
+      showToast(`Cannot add ${newQty}. Only ${selectedProduct.inscans} left in stock!`, 'error');
+      return;
+    }
 
+    if (existingItemIndex >= 0) {
+      const newList = [...pendingList];
+      newList[existingItemIndex] = {
+        ...newList[existingItemIndex],
+        qty: newQty,
+        subtotal: newQty * activePrice
+      };
+      setPendingList(newList);
+      showToast(`Updated quantity of ${selectedProduct.name} in pending list`, 'info');
+    } else {
+      setPendingList([...pendingList, {
+        productId,
+        productName: selectedProduct.name,
+        qty: newQty,
+        activePrice,
+        priceType,
+        subtotal: newQty * activePrice
+      }]);
+      showToast(`Added ${selectedProduct.name} to pending list`, 'success');
+    }
+  };
+
+  const removeFromPendingList = (index: number) => {
+    setPendingList(pendingList.filter((_, i) => i !== index));
+  };
+
+  const updatePendingListQty = (index: number, delta: number) => {
+    const item = pendingList[index];
+    const selectedProduct = products.find(p => p.id === item.productId);
+    if (!selectedProduct) return;
+
+    const newQty = item.qty + delta;
+    if (newQty <= 0) {
+      removeFromPendingList(index);
+      return;
+    }
+
+    if (newQty > selectedProduct.inscans) {
+      showToast(`Cannot add ${newQty}. Only ${selectedProduct.inscans} left in stock!`, 'error');
+      return;
+    }
+
+    const newList = [...pendingList];
+    newList[index] = {
+      ...newList[index],
+      qty: newQty,
+      subtotal: newQty * item.activePrice
+    };
+    setPendingList(newList);
+  };
+
+  const updatePendingListPriceType = (index: number, newPriceType: 'customerPrice' | 'landingPrice' | 'ppPrice' | 'mrpPrice') => {
+    const item = pendingList[index];
+    const selectedProduct = products.find(p => p.id === item.productId);
+    if (!selectedProduct) return;
+
+    const activePrice = selectedProduct[newPriceType] ?? selectedProduct.price ?? 0;
+    
+    const newList = [...pendingList];
+    newList[index] = {
+      ...newList[index],
+      priceType: newPriceType,
+      activePrice,
+      subtotal: item.qty * activePrice
+    };
+    setPendingList(newList);
+  };
+
+  const handleConfirmTabAdd = async () => {
+    if (pendingList.length === 0) { showToast('No items to add', 'error'); return; }
+    
     setAdding(true);
     try {
-      const res = await fetch(`/api/monthly-customers/${id}/purchases`, {
+      const res = await fetch(`/api/monthly-customers/${id}/bulk-purchases`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productId: scanOutId, qty, priceType: selectedPriceType, price: activePrice }),
+        body: JSON.stringify({ items: pendingList }),
       });
       if (res.ok) {
         const data = await res.json();
-        setPurchases(prev => [data.purchase, ...prev]);
-        if (data.product) {
-          setProductLocally(data.product);
+        
+        // Add new purchases to the top of the purchases list
+        if (data.processedPurchases) {
+          const newPurchases = data.processedPurchases.map((p: any) => p.purchase);
+          setPurchases(prev => [...newPurchases, ...prev].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+          
+          // Update product quantities locally
+          data.processedPurchases.forEach((p: any) => {
+            if (p.product) setProductLocally(p.product);
+          });
         }
-        showToast('Purchase added to tab!', 'success');
+        
+        showToast(`Added ${pendingList.length} items to tab!`, 'success');
+        setPendingList([]);
         setScanOutId(''); setScanOutQty('1'); setScanOutBarcode('');
       } else {
         const err = await res.json();
-        showToast(err.error || 'Failed to add purchase', 'error');
+        showToast(err.error || 'Failed to add purchases', 'error');
       }
     } catch (e) {
-      showToast('Failed to add purchase', 'error');
+      showToast('Failed to add purchases', 'error');
     } finally {
       setAdding(false);
     }
@@ -166,7 +265,7 @@ function CustomerLedgerContent() {
         }
       `}</style>
       
-      <div className="animate-fade-up mt-2">
+      <div className="animate-fade-up">
         <PageHeader 
           title={`Ledger: ${customer.name}`} 
           subtitle={`${customer.mobile ? `+91 ${customer.mobile}` : 'Monthly Customer Tab'} • Total Purchased Items: ${customer.totalPurchasedQty || 0}`}
@@ -214,27 +313,94 @@ function CustomerLedgerContent() {
                 <Select value={selectedPriceType} onChange={e => setSelectedPriceType(e.target.value as any)}>
                   <option value="customerPrice">Customer Price</option>
                   <option value="landingPrice">Landing Price</option>
-                  <option value="pcPrice">PC Price</option>
+                  <option value="ppPrice">PP Price</option>
+                  <option value="mrpPrice">MRP Price</option>
                 </Select>
               </Field>
 
-              {(() => {
-                const selectedProd = products.find(p => String(p.id) === scanOutId);
-                if (selectedProd) {
-                  const q = parseInt(scanOutQty) || 1;
-                  const activePrice = selectedProd[selectedPriceType] || selectedProd.price || 0;
-                  return (
-                    <div style={{ marginBottom: 16, padding: '12px 16px', background: 'var(--bg3)', borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', border: '1px solid var(--border)' }}>
-                      <span style={{ fontSize: 12, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: 1 }}>Purchase Total</span>
-                      <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 24, color: 'var(--gold)', letterSpacing: 1 }}>₹{(activePrice * q).toLocaleString('en-IN')}</span>
-                    </div>
-                  );
-                }
-                return null;
-              })()}
+              <Button 
+                variant="ghost" 
+                onClick={() => {
+                  if (!scanOutId) {
+                    showToast('Please select a product first', 'error');
+                    return;
+                  }
+                  addToPendingList(scanOutId, parseInt(scanOutQty) || 1, selectedPriceType);
+                }}
+                style={{ marginBottom: 16, border: '1px solid var(--border)', background: 'var(--bg2)' }}
+              >
+                + Add to List
+              </Button>
 
-              <Button variant="gold" fullWidth onClick={handleAddPurchase} disabled={adding}>
-                {adding ? 'Adding...' : '▼ Add to Tab'}
+              {pendingList.length > 0 && (
+                <div style={{ marginBottom: 16, padding: '12px', background: 'var(--bg3)', borderRadius: 8, border: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: 13, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>Pending List ({pendingList.length} items)</div>
+                  <div className="table-responsive-wrapper" style={{ marginBottom: 12 }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                      <thead>
+                        <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left', color: 'var(--text3)' }}>
+                          <th style={{ padding: '6px 4px' }}>Item</th>
+                          <th style={{ padding: '6px 4px' }}>Qty</th>
+                          <th style={{ padding: '6px 4px' }}>Pricing</th>
+                          <th style={{ padding: '6px 4px', textAlign: 'right' }}>Subtotal</th>
+                          <th style={{ padding: '6px 4px' }}></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pendingList.map((item, idx) => (
+                          <tr key={idx} style={{ borderBottom: '1px solid var(--border2)' }}>
+                            <td style={{ padding: '8px 4px', color: 'var(--text)' }}>
+                              <div style={{ fontWeight: 500 }}>{item.productName}</div>
+                              <div style={{ fontSize: 11, color: 'var(--text3)' }}>
+                                @ ₹{item.activePrice.toLocaleString('en-IN')}
+                                {(() => {
+                                  const prod = products.find(p => p.id === item.productId);
+                                  const stock = prod ? prod.inscans : 0;
+                                  const isLow = stock <= 10;
+                                  return <span style={{ marginLeft: 6, color: isLow ? 'var(--red)' : 'var(--text3)', fontWeight: isLow ? 600 : 400 }}>({stock} left in stock)</span>;
+                                })()}
+                              </div>
+                            </td>
+                            <td style={{ padding: '8px 4px', color: 'var(--text2)' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                <button onClick={() => updatePendingListQty(idx, -1)} style={{ background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 4, width: 24, height: 24, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text)' }}>-</button>
+                                <span style={{ minWidth: 20, textAlign: 'center' }}>{item.qty}</span>
+                                <button onClick={() => updatePendingListQty(idx, 1)} style={{ background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 4, width: 24, height: 24, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text)' }}>+</button>
+                              </div>
+                            </td>
+                            <td style={{ padding: '8px 4px' }}>
+                              <select 
+                                value={item.priceType} 
+                                onChange={e => updatePendingListPriceType(idx, e.target.value as any)}
+                                style={{ padding: '4px 8px', borderRadius: 4, border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', fontSize: 12, cursor: 'pointer' }}
+                              >
+                                <option value="customerPrice">Customer</option>
+                                <option value="landingPrice">Landing</option>
+                                <option value="ppPrice">PP</option>
+                                <option value="mrpPrice">MRP</option>
+                              </select>
+                            </td>
+                            <td style={{ padding: '8px 4px', textAlign: 'right', fontWeight: 600, color: 'var(--text)' }}>₹{item.subtotal.toLocaleString('en-IN')}</td>
+                            <td style={{ padding: '8px 4px', textAlign: 'right' }}>
+                              <button onClick={() => removeFromPendingList(idx)} style={{ color: 'var(--red)', background: 'none', border: 'none', cursor: 'pointer', fontSize: 16 }}>×</button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, borderTop: '1px solid var(--border)' }}>
+                    <span style={{ fontSize: 12, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: 1 }}>Total Pending Amount</span>
+                    <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 24, color: 'var(--gold)', letterSpacing: 1 }}>
+                      ₹{pendingList.reduce((sum, item) => sum + item.subtotal, 0).toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <Button variant="gold" fullWidth onClick={handleConfirmTabAdd} disabled={adding || pendingList.length === 0}>
+                {adding ? 'Adding...' : '▼ Confirm & Add All to Tab'}
               </Button>
             </CardBody>
           </Card>
@@ -272,9 +438,12 @@ function CustomerLedgerContent() {
                 <div id="print-bill-area" className="animate-fade-up" style={{ marginTop: 24 }}>
                   <div className="generated-bill-title" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, color: 'var(--text3)', marginBottom: 8 }}>Generated Consolidated Bill</div>
                   <div className="bill-preview">
-                    <div style={{ display: 'flex', alignItems: 'center', marginBottom: 20 }}>
-                      <div style={{ background: '#84cc16', color: '#fff', padding: '6px 10px', borderRadius: 4, fontWeight: 800, fontSize: 18, marginRight: 8, fontStyle: 'italic' }}>AG</div>
-                      <div style={{ fontSize: 24, fontWeight: 800, color: '#3b82f6', letterSpacing: 1 }}>ENTERPRISES</div>
+                    <div style={{ marginBottom: 20 }}>
+                      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+                        <div style={{ fontSize: 32, fontWeight: 400, color: '#2563eb', letterSpacing: -0.5 }}>AG</div>
+                        <div style={{ fontSize: 28, fontWeight: 800, color: '#0f172a', letterSpacing: 1 }}>ENTERPRISES</div>
+                      </div>
+                      <div style={{ fontSize: 11, letterSpacing: 1.5, color: '#64748b', textTransform: 'uppercase', fontWeight: 600, marginTop: 4 }}>Paints and Painting Services</div>
                     </div>
                     
                     <div style={{ borderBottom: '1px solid #eee', marginBottom: 20 }}></div>

@@ -3,6 +3,8 @@
 import { Product } from '@/types';
 import { Button } from './ui';
 import Barcode from 'react-barcode';
+import { createPortal } from 'react-dom';
+import { useEffect, useState } from 'react';
 
 interface BarcodeModalProps {
   product: Product | null;
@@ -11,9 +13,15 @@ interface BarcodeModalProps {
 }
 
 export default function BarcodeModal({ product, onClose, onPrint }: BarcodeModalProps) {
-  if (!product) return null;
+  const [mounted, setMounted] = useState(false);
 
-  return (
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!product || !mounted) return null;
+
+  return createPortal(
     <>
       <style>{`
         @media print {
@@ -32,7 +40,7 @@ export default function BarcodeModal({ product, onClose, onPrint }: BarcodeModal
         style={{
           position: 'fixed', inset: 0,
           background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(6px)',
-          zIndex: 999, display: 'flex', alignItems: 'center', justifyContent: 'center',
+          zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}
       >
         <div id="barcode-print-area" className="animate-fade-up" style={{
@@ -64,6 +72,7 @@ export default function BarcodeModal({ product, onClose, onPrint }: BarcodeModal
           </div>
         </div>
       </div>
-    </>
+    </>,
+    document.body
   );
 }

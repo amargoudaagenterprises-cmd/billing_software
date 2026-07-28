@@ -24,7 +24,8 @@ function ProductsContent() {
   const [newName, setNewName]     = useState('');
   const [newLandingPrice, setNewLandingPrice] = useState('');
   const [newCustomerPrice, setNewCustomerPrice] = useState('');
-  const [newPcPrice, setNewPcPrice] = useState('');
+  const [newPpPrice, setNewPpPrice] = useState('');
+  const [newMrpPrice, setNewMrpPrice] = useState('');
   const [newQty, setNewQty]       = useState('');
   const [newVendor, setNewVendor] = useState('');
 
@@ -32,7 +33,8 @@ function ProductsContent() {
   const [editName, setEditName] = useState('');
   const [editLandingPrice, setEditLandingPrice] = useState('');
   const [editCustomerPrice, setEditCustomerPrice] = useState('');
-  const [editPcPrice, setEditPcPrice] = useState('');
+  const [editPpPrice, setEditPpPrice] = useState('');
+  const [editMrpPrice, setEditMrpPrice] = useState('');
   const [editQty, setEditQty] = useState('');
   const [editVendor, setEditVendor] = useState('');
 
@@ -57,11 +59,12 @@ function ProductsContent() {
       newName.trim(), 
       parseFloat(newLandingPrice) || 0, 
       parseFloat(newCustomerPrice) || 0, 
-      parseFloat(newPcPrice) || 0, 
+      parseFloat(newPpPrice) || 0, 
+      parseFloat(newMrpPrice) || 0,
       parseInt(newQty) || 0,
       newVendor.trim()
     );
-    setNewName(''); setNewLandingPrice(''); setNewCustomerPrice(''); setNewPcPrice(''); setNewQty(''); setNewVendor('');
+    setNewName(''); setNewLandingPrice(''); setNewCustomerPrice(''); setNewPpPrice(''); setNewMrpPrice(''); setNewQty(''); setNewVendor('');
     setShowForm(false);
     setBarcodeProduct(p);
     showToast('Product added & Barcode generated!', 'success');
@@ -72,7 +75,8 @@ function ProductsContent() {
     setEditName(p.name);
     setEditLandingPrice(String(p.landingPrice || 0));
     setEditCustomerPrice(String(p.customerPrice || p.price || 0));
-    setEditPcPrice(String(p.pcPrice || 0));
+    setEditPpPrice(String(p.ppPrice || 0));
+    setEditMrpPrice(String(p.mrpPrice || 0));
     setEditQty(String(p.qty));
     setEditVendor(p.vendor || '');
   };
@@ -85,7 +89,8 @@ function ProductsContent() {
       editName.trim(), 
       parseFloat(editLandingPrice) || 0, 
       parseFloat(editCustomerPrice) || 0, 
-      parseFloat(editPcPrice) || 0, 
+      parseFloat(editPpPrice) || 0, 
+      parseFloat(editMrpPrice) || 0,
       parseInt(editQty) || 0,
       editVendor.trim()
     );
@@ -138,8 +143,11 @@ function ProductsContent() {
             <Field label="Customer Price (₹)">
               <Input type="number" value={newCustomerPrice} onChange={e => setNewCustomerPrice(e.target.value)} placeholder="2450" />
             </Field>
-            <Field label="PC Price (₹)">
-              <Input type="number" value={newPcPrice} onChange={e => setNewPcPrice(e.target.value)} placeholder="2200" />
+            <Field label="PP Price (₹)">
+              <Input type="number" value={newPpPrice} onChange={e => setNewPpPrice(e.target.value)} placeholder="2200" />
+            </Field>
+            <Field label="MRP Price (₹)">
+              <Input type="number" value={newMrpPrice} onChange={e => setNewMrpPrice(e.target.value)} placeholder="3000" />
             </Field>
             <Field label="Quantity">
               <Input type="number" value={newQty} onChange={e => setNewQty(e.target.value)} placeholder="50" />
@@ -189,7 +197,7 @@ function ProductsContent() {
           {filtered.length === 0
             ? <EmptyState message="No products found" />
             : (
-              <Table headers={['#', 'Product Name', 'Vendor', 'Landing Price', 'Customer Price', 'PC Price', 'Quantity', 'In-scan Qty', 'Stock', 'System Status', 'Barcode', 'Actions']}>
+              <Table headers={['#', 'Product Name', 'Vendor', 'Landing Price', 'Customer Price', 'PP Price', 'MRP Price', 'Quantity', 'In-scan Qty', 'Stock', 'System Status', 'Barcode', 'Actions']}>
                 {paginatedData.map(p => (
                   <tr key={p.id}>
                     <td style={tdMonoStyle}>{p.id.slice(-6).toUpperCase()}</td>
@@ -197,7 +205,8 @@ function ProductsContent() {
                     <td style={tdStyle}>{p.vendor || '-'}</td>
                     <td style={tdMonoStyle}>₹{(p.landingPrice || 0).toLocaleString('en-IN')}</td>
                     <td style={tdMonoStyle}>₹{(p.customerPrice || p.price || 0).toLocaleString('en-IN')}</td>
-                    <td style={tdMonoStyle}>₹{(p.pcPrice || 0).toLocaleString('en-IN')}</td>
+                    <td style={tdMonoStyle}>₹{(p.ppPrice || 0).toLocaleString('en-IN')}</td>
+                    <td style={tdMonoStyle}>₹{(p.mrpPrice || 0).toLocaleString('en-IN')}</td>
                     <td style={tdStyle}>
                       <span style={{ fontWeight: 500 }}>{p.qty}</span>
                       <MiniBar qty={p.qty} />
@@ -267,8 +276,11 @@ function ProductsContent() {
             <Field label="Customer Price (₹)">
               <Input type="number" value={editCustomerPrice} onChange={e => setEditCustomerPrice(e.target.value)} />
             </Field>
-            <Field label="PC Price (₹)">
-              <Input type="number" value={editPcPrice} onChange={e => setEditPcPrice(e.target.value)} />
+            <Field label="PP Price (₹)">
+              <Input type="number" value={editPpPrice} onChange={e => setEditPpPrice(e.target.value)} />
+            </Field>
+            <Field label="MRP Price (₹)">
+              <Input type="number" value={editMrpPrice} onChange={e => setEditMrpPrice(e.target.value)} />
             </Field>
             <Field label="Quantity">
               <Input type="number" value={editQty} onChange={e => setEditQty(e.target.value)} />

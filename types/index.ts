@@ -4,7 +4,8 @@ export interface Product {
   price: number;
   landingPrice: number;
   customerPrice: number;
-  pcPrice: number;
+  ppPrice: number;
+  mrpPrice: number;
   qty: number;
   inscans: number;
   outscans: number;

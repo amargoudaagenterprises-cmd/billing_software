@@ -21,9 +21,14 @@ export default function AdminPage() {
       .then(data => {
         if (data && data.email) {
           setUser(data);
+        } else {
+          window.location.href = '/login';
         }
       })
-      .catch(err => console.error('Failed to fetch user', err));
+      .catch(err => {
+        console.error('Failed to fetch user', err);
+        window.location.href = '/login';
+      });
   }, []);
 
   const handleUpdatePassword = async (e: React.FormEvent) => {

@@ -8,17 +8,24 @@ import {
   EmptyState, tdStyle, tdMonoStyle, Pagination
 } from '@/components/ui';
 
-interface Bill {
-  productId?: string;
+interface CartItem {
+  productId: string;
   productName: string;
   qty: number;
-  price: number;
+  activePrice: number;
+  priceType: 'customerPrice' | 'landingPrice' | 'ppPrice' | 'mrpPrice';
+  subtotal: number;
+}
+
+interface Bill {
+  id?: string;
   customer: string;
   customerMobile: string;
-  priceType: string;
   time: Date;
-  id?: string;
-  taxAmount?: number;
+  items: CartItem[];
+  subtotal: number;
+  taxAmount: number;
+  finalTotal: number;
 }
 
 export default function OutScanPage() {
@@ -26,11 +33,13 @@ export default function OutScanPage() {
 
   const [scanOutId, setScanOutId] = useState('');
   const [scanOutQty, setScanOutQty] = useState('1');
-  const [selectedPriceType, setSelectedPriceType] = useState<'customerPrice' | 'landingPrice' | 'pcPrice'>('customerPrice');
+  const [selectedPriceType, setSelectedPriceType] = useState<'customerPrice' | 'landingPrice' | 'ppPrice' | 'mrpPrice'>('customerPrice');
   const [scanOutBarcode, setScanOutBarcode] = useState('');
   const [applyTax, setApplyTax] = useState(false);
   const [customer, setCustomer] = useState('');
   const [mobile, setMobile] = useState('');
+  
+  const [cart, setCart] = useState<CartItem[]>([]);
   const [bill, setBill] = useState<Bill | null>(null);
   const [isPaying, setIsPaying] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -47,8 +56,10 @@ export default function OutScanPage() {
           setScanOutBarcode('');
           return;
         }
-        setScanOutId(p.id);
-        showToast('Barcode recognized! You can now adjust quantity and confirm.', 'info');
+        
+        // Auto-add to cart on scan
+        addToCart(String(p.id), 1, selectedPriceType);
+        setScanOutBarcode('');
       } else {
         showToast('Product not found for this barcode', 'error');
       }
@@ -57,10 +68,100 @@ export default function OutScanPage() {
     }
   };
 
+  const addToCart = (productId: string, qty: number, priceType: typeof selectedPriceType) => {
+    const selectedProduct = products.find(p => p.id === productId);
+    if (!selectedProduct) return;
+
+    if (!selectedProduct.isInscanned) {
+      showToast('This product has not been in-scanned yet.', 'error');
+      return;
+    }
+    
+    const existingItemIndex = cart.findIndex(item => item.productId === productId && item.priceType === priceType);
+    const activePrice = selectedProduct[priceType] ?? selectedProduct.price ?? 0;
+    
+    let newQty = qty;
+    if (existingItemIndex >= 0) {
+      newQty = cart[existingItemIndex].qty + qty;
+    }
+    
+    if (newQty > selectedProduct.inscans) {
+      showToast(`Cannot add ${newQty}. Only ${selectedProduct.inscans} left in stock!`, 'error');
+      return;
+    }
+
+    if (existingItemIndex >= 0) {
+      const newCart = [...cart];
+      newCart[existingItemIndex] = {
+        ...newCart[existingItemIndex],
+        qty: newQty,
+        subtotal: newQty * activePrice
+      };
+      setCart(newCart);
+      showToast(`Updated quantity of ${selectedProduct.name} in cart`, 'info');
+    } else {
+      setCart([...cart, {
+        productId,
+        productName: selectedProduct.name,
+        qty: newQty,
+        activePrice,
+        priceType,
+        subtotal: newQty * activePrice
+      }]);
+      showToast(`Added ${selectedProduct.name} to cart`, 'success');
+    }
+  };
+
+  const removeFromCart = (index: number) => {
+    setCart(cart.filter((_, i) => i !== index));
+  };
+
+  const updateCartQty = (index: number, delta: number) => {
+    const item = cart[index];
+    const selectedProduct = products.find(p => p.id === item.productId);
+    if (!selectedProduct) return;
+
+    const newQty = item.qty + delta;
+    if (newQty <= 0) {
+      removeFromCart(index);
+      return;
+    }
+
+    if (newQty > selectedProduct.inscans) {
+      showToast(`Cannot add ${newQty}. Only ${selectedProduct.inscans} left in stock!`, 'error');
+      return;
+    }
+
+    const newCart = [...cart];
+    newCart[index] = {
+      ...newCart[index],
+      qty: newQty,
+      subtotal: newQty * item.activePrice
+    };
+    setCart(newCart);
+  };
+
+  const updateCartPriceType = (index: number, newPriceType: 'customerPrice' | 'landingPrice' | 'ppPrice' | 'mrpPrice') => {
+    const item = cart[index];
+    const selectedProduct = products.find(p => p.id === item.productId);
+    if (!selectedProduct) return;
+
+    const activePrice = selectedProduct[newPriceType] ?? selectedProduct.price ?? 0;
+    
+    const newCart = [...cart];
+    newCart[index] = {
+      ...newCart[index],
+      priceType: newPriceType,
+      activePrice,
+      subtotal: item.qty * activePrice
+    };
+    setCart(newCart);
+  };
+
 
   const handleOutscan = async () => {
-    const id = scanOutId;
-    const qty = parseInt(scanOutQty) || 1;
+    if (cart.length === 0) { showToast('Cart is empty', 'error'); return; }
+    
     const custName = customer.trim() || 'Walk-in Customer';
     const custMobile = mobile.trim();
     const custStr = custMobile ? `${custName} (${custMobile})` : custName;
@@ -68,33 +169,21 @@ export default function OutScanPage() {
       showToast('Mobile number must be exactly 10 digits', 'error');
       return;
     }
-    if (!id) { showToast('Select a product', 'error'); return; }
-
-    const selectedProduct = products.find(p => p.id === id);
-    let activePrice = 0;
-    if (selectedProduct) {
-      if (!selectedProduct.isInscanned) {
-        showToast('This product has not been in-scanned yet.', 'error');
-        return;
-      }
-      if (qty <= 0) {
-        showToast('Quantity must be at least 1.', 'error');
-        return;
-      }
-      if (qty > selectedProduct.inscans) {
-        showToast(`Cannot out-scan ${qty}. Only ${selectedProduct.inscans} left in In-scan Qty!`, 'error');
-        return;
-      }
-      activePrice = selectedProduct[selectedPriceType] || selectedProduct.price || 0;
-    }
 
     try {
-      const result = await doOutscan(id, qty, custStr);
-      if (!result) { showToast(`Not enough stock!`, 'error'); return; }
+      // Process outscans sequentially
+      for (const item of cart) {
+        const result = await doOutscan(item.productId, item.qty, custStr);
+        if (!result) { 
+          showToast(`Not enough stock for ${item.productName}! Stopping checkout.`, 'error'); 
+          return; 
+        }
+      }
       
-      const subtotal = activePrice * qty;
-      const taxAmount = applyTax ? subtotal * 0.18 : 0;
-      const finalTotal = subtotal + taxAmount;
+      const cartSubtotal = cart.reduce((sum, item) => sum + item.subtotal, 0);
+      const taxAmount = applyTax ? cartSubtotal * 0.18 : 0;
+      const finalTotal = cartSubtotal + taxAmount;
+      const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
 
       let orderId = undefined;
       try {
@@ -102,31 +191,52 @@ export default function OutScanPage() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            productId: id,
             customerName: custName,
             customerMobile: custMobile,
-            productName: result.product.name,
-            qty,
-            price: activePrice,
+            productName: `Multiple Products (${cart.length} items)`,
+            qty: totalQty,
+            price: cartSubtotal,
             totalAmount: finalTotal,
             taxAmount,
-            priceType: selectedPriceType,
+            priceType: 'multiple',
             status: 'Unpaid',
+            items: cart.map(item => ({
+              productId: item.productId,
+              productName: item.productName,
+              qty: item.qty,
+              price: item.activePrice,
+              total: item.subtotal,
+              priceType: item.priceType
+            }))
           })
         });
         if (res.ok) {
           const data = await res.json();
           orderId = data._id;
+        } else {
+          const errData = await res.json();
+          console.error('Order creation failed:', errData);
+          showToast(errData.error || 'Failed to sync bill with server', 'error');
         }
       } catch (e) {
         console.error('Failed to create unpaid order', e);
+        showToast('Failed to sync bill with server', 'error');
       }
 
-      setBill({ productId: id, productName: result.product.name, price: activePrice, qty, customer: custName, customerMobile: custMobile, priceType: selectedPriceType, time: new Date(), id: orderId, taxAmount });
-      if (result.product.inscans - qty === 0) showToast(`${result.product.name.split(' ').slice(0, 3).join(' ')} In-scan Qty is now ZERO`, 'error');
-      else if (result.product.inscans - qty <= 5) showToast(`Low In-scan Qty warning: only ${result.product.inscans - qty} left`, 'warn');
-      else showToast('Out-scanned successfully. Bill generated.', 'success');
+      setBill({ 
+        id: orderId, 
+        customer: custName, 
+        customerMobile: custMobile, 
+        time: new Date(), 
+        items: cart,
+        subtotal: cartSubtotal,
+        taxAmount,
+        finalTotal
+      });
       
+      showToast('Out-scanned successfully. Bill generated.', 'success');
+      
+      setCart([]);
       setScanOutId('');
       setScanOutQty('1');
       setCustomer('');
@@ -157,16 +267,23 @@ export default function OutScanPage() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            productId: bill.productId,
             customerName: bill.customer,
             customerMobile: bill.customerMobile,
-            productName: bill.productName,
-            qty: bill.qty,
-            price: bill.price,
-            totalAmount: (bill.price * bill.qty) + (bill.taxAmount || 0),
+            productName: `Order (${bill.items.length} items)`,
+            qty: bill.items.reduce((sum, i) => sum + i.qty, 0),
+            price: bill.subtotal,
+            totalAmount: bill.finalTotal,
             taxAmount: bill.taxAmount || 0,
-            priceType: bill.priceType,
+            priceType: 'multiple',
             status: 'Paid',
+            items: bill.items.map(item => ({
+              productId: item.productId,
+              productName: item.productName,
+              qty: item.qty,
+              price: item.activePrice,
+              total: item.subtotal,
+              priceType: item.priceType
+            }))
           })
         });
         if (!res.ok) throw new Error('Failed to save order');
@@ -200,7 +317,7 @@ export default function OutScanPage() {
             background: #fff !important;
           }
           /* Hide all app layout wrappers and headers */
-          header, nav, aside, .sidebar, .topbar, .page-header {
+          header, nav, aside, .sidebar, .topbar-container, .page-header {
             display: none !important;
           }
           .main-content, .content-area {
@@ -280,38 +397,107 @@ export default function OutScanPage() {
               <Select value={selectedPriceType} onChange={e => setSelectedPriceType(e.target.value as any)}>
                 <option value="customerPrice">Customer Price</option>
                 <option value="landingPrice">Landing Price</option>
-                <option value="pcPrice">PC Price</option>
+                <option value="ppPrice">PP Price</option>
+                <option value="mrpPrice">MRP Price</option>
               </Select>
             </Field>
 
-            {(() => {
-              const selectedProd = products.find(p => String(p.id) === scanOutId);
-              if (selectedProd) {
-                const q = parseInt(scanOutQty) || 1;
-                const activePrice = selectedProd[selectedPriceType] || selectedProd.price || 0;
-                const sub = activePrice * q;
-                const tax = applyTax ? sub * 0.18 : 0;
-                return (
-                  <div style={{ marginBottom: 16, padding: '12px 16px', background: 'var(--bg3)', borderRadius: 8, border: '1px solid var(--border)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: tax ? 4 : 0 }}>
-                      <span style={{ fontSize: 12, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: 1 }}>Subtotal</span>
-                      <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 20, color: 'var(--text2)', letterSpacing: 1 }}>₹{sub.toLocaleString('en-IN')}</span>
-                    </div>
-                    {tax > 0 && (
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                        <span style={{ fontSize: 12, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: 1 }}>Tax (18%)</span>
-                        <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 16, color: 'var(--red)', letterSpacing: 1 }}>+₹{tax.toLocaleString('en-IN')}</span>
+            <Button 
+              variant="ghost" 
+              onClick={() => {
+                if (!scanOutId) {
+                  showToast('Please select a product first', 'error');
+                  return;
+                }
+                addToCart(scanOutId, parseInt(scanOutQty) || 1, selectedPriceType);
+              }}
+              style={{ marginBottom: 16, border: '1px solid var(--border)', background: 'var(--bg2)' }}
+            >
+              + Add to Cart
+            </Button>
+
+            {cart.length > 0 && (
+              <div style={{ marginBottom: 16, padding: '12px', background: 'var(--bg3)', borderRadius: 8, border: '1px solid var(--border)' }}>
+                <div style={{ fontSize: 13, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>Shopping Cart ({cart.length} items)</div>
+                <div className="table-responsive-wrapper" style={{ marginBottom: 12 }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left', color: 'var(--text3)' }}>
+                        <th style={{ padding: '6px 4px' }}>Item</th>
+                        <th style={{ padding: '6px 4px' }}>Qty</th>
+                        <th style={{ padding: '6px 4px' }}>Pricing</th>
+                        <th style={{ padding: '6px 4px', textAlign: 'right' }}>Subtotal</th>
+                        <th style={{ padding: '6px 4px' }}></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {cart.map((item, idx) => (
+                        <tr key={idx} style={{ borderBottom: '1px solid var(--border2)' }}>
+                          <td style={{ padding: '8px 4px', color: 'var(--text)' }}>
+                            <div style={{ fontWeight: 500 }}>{item.productName}</div>
+                            <div style={{ fontSize: 11, color: 'var(--text3)' }}>
+                              @ ₹{item.activePrice.toLocaleString('en-IN')}
+                              {(() => {
+                                const prod = products.find(p => p.id === item.productId);
+                                const stock = prod ? prod.inscans : 0;
+                                const isLow = stock <= 10;
+                                return <span style={{ marginLeft: 6, color: isLow ? 'var(--red)' : 'var(--text3)', fontWeight: isLow ? 600 : 400 }}>({stock} left in stock)</span>;
+                              })()}
+                            </div>
+                          </td>
+                          <td style={{ padding: '8px 4px', color: 'var(--text2)' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <button onClick={() => updateCartQty(idx, -1)} style={{ background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 4, width: 24, height: 24, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text)' }}>-</button>
+                              <span style={{ minWidth: 20, textAlign: 'center' }}>{item.qty}</span>
+                              <button onClick={() => updateCartQty(idx, 1)} style={{ background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 4, width: 24, height: 24, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text)' }}>+</button>
+                            </div>
+                          </td>
+                          <td style={{ padding: '8px 4px' }}>
+                            <select 
+                              value={item.priceType} 
+                              onChange={e => updateCartPriceType(idx, e.target.value as any)}
+                              style={{ padding: '4px 8px', borderRadius: 4, border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', fontSize: 12, cursor: 'pointer' }}
+                            >
+                              <option value="customerPrice">Customer</option>
+                              <option value="landingPrice">Landing</option>
+                              <option value="ppPrice">PP</option>
+                              <option value="mrpPrice">MRP</option>
+                            </select>
+                          </td>
+                          <td style={{ padding: '8px 4px', textAlign: 'right', fontWeight: 600, color: 'var(--text)' }}>₹{item.subtotal.toLocaleString('en-IN')}</td>
+                          <td style={{ padding: '8px 4px', textAlign: 'right' }}>
+                            <button onClick={() => removeFromCart(idx)} style={{ color: 'var(--red)', background: 'none', border: 'none', cursor: 'pointer', fontSize: 16 }}>×</button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {(() => {
+                  const sub = cart.reduce((sum, item) => sum + item.subtotal, 0);
+                  const tax = applyTax ? sub * 0.18 : 0;
+                  return (
+                    <>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: tax ? 4 : 0 }}>
+                        <span style={{ fontSize: 12, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: 1 }}>Subtotal</span>
+                        <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 20, color: 'var(--text2)', letterSpacing: 1 }}>₹{sub.toLocaleString('en-IN')}</span>
                       </div>
-                    )}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: tax ? '1px solid var(--border)' : 'none', paddingTop: tax ? 4 : 0 }}>
-                      <span style={{ fontSize: 12, color: 'var(--gold)', textTransform: 'uppercase', letterSpacing: 1 }}>Final Total</span>
-                      <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 24, color: 'var(--gold)', letterSpacing: 1 }}>₹{(sub + tax).toLocaleString('en-IN')}</span>
-                    </div>
-                  </div>
-                );
-              }
-              return null;
-            })()}
+                      {tax > 0 && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                          <span style={{ fontSize: 12, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: 1 }}>Tax (18%)</span>
+                          <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 16, color: 'var(--red)', letterSpacing: 1 }}>+₹{tax.toLocaleString('en-IN')}</span>
+                        </div>
+                      )}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: tax ? '1px solid var(--border)' : 'none', paddingTop: tax ? 4 : 0 }}>
+                        <span style={{ fontSize: 12, color: 'var(--gold)', textTransform: 'uppercase', letterSpacing: 1 }}>Final Total</span>
+                        <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 24, color: 'var(--gold)', letterSpacing: 1 }}>₹{(sub + tax).toLocaleString('en-IN')}</span>
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
+            )}
 
             <div style={{ marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
               <input 
@@ -337,9 +523,12 @@ export default function OutScanPage() {
                 <div className="bill-preview">
                   
                   {/* Company Header */}
-                  <div style={{ display: 'flex', alignItems: 'center', marginBottom: 20 }}>
-                    <div style={{ background: '#84cc16', color: '#fff', padding: '6px 10px', borderRadius: 4, fontWeight: 800, fontSize: 18, marginRight: 8, fontStyle: 'italic' }}>AG</div>
-                    <div style={{ fontSize: 24, fontWeight: 800, color: '#3b82f6', letterSpacing: 1 }}>ENTERPRISES</div>
+                  <div style={{ marginBottom: 20 }}>
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+                      <div style={{ fontSize: 32, fontWeight: 400, color: '#2563eb', letterSpacing: -0.5 }}>AG</div>
+                      <div style={{ fontSize: 28, fontWeight: 800, color: '#0f172a', letterSpacing: 1 }}>ENTERPRISES</div>
+                    </div>
+                    <div style={{ fontSize: 11, letterSpacing: 1.5, color: '#64748b', textTransform: 'uppercase', fontWeight: 600, marginTop: 4 }}>Paints and Painting Services</div>
                   </div>
                   
                   <div style={{ borderBottom: '1px solid #eee', marginBottom: 20 }}></div>
@@ -370,12 +559,14 @@ export default function OutScanPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        <tr>
-                          <td style={{ padding: '12px 0', fontSize: 13, color: '#333' }}>{bill.productName}</td>
-                          <td style={{ padding: '12px 0', textAlign: 'center', fontSize: 13, color: '#333' }}>{bill.qty}</td>
-                          <td style={{ padding: '12px 0', textAlign: 'right', fontSize: 13, color: '#333' }}>{bill.price.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
-                          <td style={{ padding: '12px 0', textAlign: 'right', fontSize: 13, color: '#333' }}>{(bill.price * bill.qty).toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
-                        </tr>
+                        {bill.items.map((item, idx) => (
+                          <tr key={idx} style={{ borderBottom: idx !== bill.items.length - 1 ? '1px solid #f5f5f5' : 'none' }}>
+                            <td style={{ padding: '12px 0', fontSize: 13, color: '#333' }}>{item.productName}</td>
+                            <td style={{ padding: '12px 0', textAlign: 'center', fontSize: 13, color: '#333' }}>{item.qty}</td>
+                            <td style={{ padding: '12px 0', textAlign: 'right', fontSize: 13, color: '#333' }}>{item.activePrice.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
+                            <td style={{ padding: '12px 0', textAlign: 'right', fontSize: 13, color: '#333' }}>{item.subtotal.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
+                          </tr>
+                        ))}
                       </tbody>
                     </table>
                   </div>
@@ -386,15 +577,15 @@ export default function OutScanPage() {
                     <div style={{ width: '220px', textAlign: 'right', fontSize: 13, color: '#333', lineHeight: '1.8' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <span>Subtotal:</span>
-                        <span>₹{(bill.price * bill.qty).toLocaleString('en-IN', {minimumFractionDigits: 2})}</span>
+                        <span>₹{bill.subtotal.toLocaleString('en-IN', {minimumFractionDigits: 2})}</span>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <span>TAX (18%):</span>
-                        <span>₹{(bill.taxAmount || 0).toLocaleString('en-IN', {minimumFractionDigits: 2})}</span>
+                        <span>₹{bill.taxAmount.toLocaleString('en-IN', {minimumFractionDigits: 2})}</span>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: 15, color: '#000', marginTop: 4 }}>
                         <span>Total:</span>
-                        <span>₹{((bill.price * bill.qty) + (bill.taxAmount || 0)).toLocaleString('en-IN', {minimumFractionDigits: 2})}</span>
+                        <span>₹{bill.finalTotal.toLocaleString('en-IN', {minimumFractionDigits: 2})}</span>
                       </div>
                     </div>
                   </div>

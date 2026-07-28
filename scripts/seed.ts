@@ -22,21 +22,17 @@ async function seed() {
   await mongoose.connect(uri);
   console.log('Connected to MongoDB');
 
-  const email = 'admin@ag.in';
-  const password = 'admin123';
+  const email = 'admin@ag.com';
+  const password = 'admin1122';
 
-  const existingUser = await User.findOne({ email });
-  if (existingUser) {
-    console.log('Admin user already exists. Overwriting password...');
-    existingUser.passwordHash = await bcrypt.hash(password, 10);
-    await existingUser.save();
-    console.log('Password updated.');
-  } else {
-    console.log('Creating new admin user...');
-    const passwordHash = await bcrypt.hash(password, 10);
-    await User.create({ email, passwordHash });
-    console.log('Admin user created successfully.');
-  }
+  // Remove other credentials
+  await User.deleteMany({});
+  console.log('Removed existing users.');
+
+  console.log('Creating new admin user...');
+  const passwordHash = await bcrypt.hash(password, 10);
+  await User.create({ email, passwordHash });
+  console.log('Admin user created successfully.');
 
   await mongoose.disconnect();
   console.log('Disconnected from MongoDB');

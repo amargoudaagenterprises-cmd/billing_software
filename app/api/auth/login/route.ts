@@ -11,7 +11,8 @@ export async function POST(req: Request) {
     await dbConnect();
     const { email, password } = await req.json();
     
-    const user = await User.findOne({ email });
+    const normalizedEmail = email.toLowerCase();
+    const user = await User.findOne({ email: normalizedEmail });
     if (!user) return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     
     const isMatch = await bcrypt.compare(password, user.passwordHash);

@@ -32,14 +32,20 @@ export async function POST(req: Request, { params }: any) {
       customer: `Monthly Tab: ${customer.name}`,
     });
 
+    let activePrice = product.price || 0;
+    if (priceType === 'customerPrice') activePrice = product.customerPrice ?? product.price ?? 0;
+    if (priceType === 'landingPrice') activePrice = product.landingPrice;
+    if (priceType === 'ppPrice') activePrice = product.ppPrice;
+    if (priceType === 'mrpPrice') activePrice = product.mrpPrice;
+
     const purchase = await MonthlyPurchase.create({
       customerId: id,
       productId,
       productName: product.name,
       qty,
       priceType,
-      price,
-      total: price * qty,
+      price: activePrice,
+      total: activePrice * qty,
       status: 'Unpaid',
     });
 

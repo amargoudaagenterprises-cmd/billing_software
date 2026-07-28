@@ -22,25 +22,34 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Quantity must be greater than 0' }, { status: 400 });
     }
 
-    const product = await Product.findById(productId);
-    if (!product) return NextResponse.json({ error: 'Product not found' }, { status: 404 });
-    
-    if (type === 'out' && product.inscans < qty) {
-      return NextResponse.json({ error: 'Insufficient stock in In-scan Qty' }, { status: 400 });
-    }
-    
-    if (type === 'in') {
-      if (product.inscans + qty > product.qty) {
-        return NextResponse.json({ error: `Cannot in-scan. Max capacity is ${product.qty} (Currently ${product.inscans} in stock)` }, { status: 400 });
+    let product: any;
+
+    if (type === 'out') {
+      product = await Product.findOneAndUpdate(
+        { _id: productId, inscans: { $gte: qty } },
+        { $inc: { inscans: -qty, outscans: qty, qty: -qty } },
+        { new: true }
+      );
+      if (!product) {
+        return NextResponse.json({ error: 'Insufficient stock in In-scan Qty or Product not found' }, { status: 400 });
       }
-      product.inscans += qty;
-      product.isInscanned = true;
-    } else {
-      product.inscans -= qty;
-      product.outscans += qty;
-      product.qty -= qty; // Deduct from total stock
+    } else if (type === 'in') {
+      product = await Product.findOneAndUpdate(
+        { 
+          _id: productId, 
+          $expr: { $lte: [ { $add: ["$inscans", qty] }, "$qty" ] }
+        },
+        { $inc: { inscans: qty }, $set: { isInscanned: true } },
+        { new: true }
+      );
+
+      if (!product) {
+        // Either product doesn't exist, or capacity exceeded
+        const p = await Product.findById(productId);
+        if (!p) return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+        return NextResponse.json({ error: `Cannot in-scan. Max capacity is ${p.qty} (Currently ${p.inscans} in stock)` }, { status: 400 });
+      }
     }
-    await product.save();
     
     const log = await ScanLog.create({
       product: product.name,
