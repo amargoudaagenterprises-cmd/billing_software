@@ -1,6 +1,7 @@
 export interface Product {
   id: string;
   name: string;
+  size?: string;
   price: number;
   landingPrice: number;
   customerPrice: number;
@@ -11,11 +12,14 @@ export interface Product {
   outscans: number;
   isInscanned: boolean;
   vendor?: string;
+  createdAt?: string | Date;
 }
 
 export interface ScanLogEntry {
-  time: Date;
+  _id: string;
+  time: string | Date;
   product: string;
+  size?: string;
   type: 'in' | 'out';
   qty: number;
   customer: string;
@@ -45,6 +49,7 @@ export interface MonthlyPurchase {
   customerId: string;
   productId: string;
   productName: string;
+  size?: string;
   qty: number;
   priceType: string;
   price: number;
@@ -52,6 +57,13 @@ export interface MonthlyPurchase {
   taxAmount?: number;
   status: 'Unpaid' | 'Paid';
   billId?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface Vendor {
+  id: string;
+  name: string;
   createdAt: Date;
   updatedAt: Date;
 }

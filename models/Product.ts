@@ -2,6 +2,7 @@ import mongoose, { Schema, Document } from 'mongoose';
 
 export interface IProduct extends Document {
   name: string;
+  size?: string;
   price: number;
   landingPrice: number;
   customerPrice: number;
@@ -16,6 +17,7 @@ export interface IProduct extends Document {
 
 const ProductSchema: Schema = new Schema({
   name: { type: String, required: true },
+  size: { type: String, required: false, default: '' },
   price: { type: Number, required: true },
   landingPrice: { type: Number, required: true, default: 0 },
   customerPrice: { type: Number, required: true, default: 0 },

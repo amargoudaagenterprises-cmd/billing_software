@@ -20,6 +20,7 @@ export async function POST(req: Request) {
     const body = await req.json();
     const product = await Product.create({
       name: body.name,
+      size: body.size || '',
       price: body.customerPrice || body.price || 0,
       landingPrice: body.landingPrice || 0,
       customerPrice: body.customerPrice || 0,

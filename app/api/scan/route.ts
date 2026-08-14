@@ -53,6 +53,7 @@ export async function POST(req: Request) {
     
     const log = await ScanLog.create({
       product: product.name,
+      size: product.size || '',
       type,
       qty,
       customer: customer || '-',

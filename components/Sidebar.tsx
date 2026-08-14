@@ -1,8 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { Package, TrendingUp, DollarSign, CalendarDays, Users, LayoutDashboard, Database, Box, AlertTriangle, UserCheck } from 'lucide-react';
 import { useStore } from '@/context/StoreContext';
+import { Button } from '@/components/ui';
 
 import { 
   MdOutlineDashboardCustomize, 
@@ -11,7 +14,8 @@ import {
   MdOutlineQrCodeScanner, 
   MdOutlineFactCheck, 
   MdOutlineSettings,
-  MdOutlineGroup
+  MdOutlineGroup,
+  MdOutlineLocalShipping
 } from "react-icons/md";
 
 const navItems = [
@@ -19,6 +23,7 @@ const navItems = [
   { href: '/products', label: 'Products', icon: <MdOutlineInventory2 /> },
   { href: '/orders', label: 'Orders', icon: <MdOutlineReceiptLong /> },
   { href: '/monthly-customers', label: 'Monthly Customers', icon: <MdOutlineGroup /> },
+  { href: '/vendors', label: 'Vendors', icon: <MdOutlineLocalShipping /> },
   { href: '/in-scan', label: 'In-Scan', icon: <MdOutlineQrCodeScanner /> },
   { href: '/out-scan', label: 'Out-Scan', icon: <MdOutlineReceiptLong /> },
   { href: '/audit', label: 'Audit Logs', icon: <MdOutlineFactCheck />, badge: true },
@@ -27,7 +32,9 @@ const navItems = [
 
 export default function Sidebar() {
   const pathname = usePathname();
-  const { lowProducts, isSidebarOpen, setIsSidebarOpen } = useStore();
+  const router = useRouter();
+  const { lowProducts, isSidebarOpen, setIsSidebarOpen, showToast } = useStore();
+  const [logoutDialog, setLogoutDialog] = useState(false);
 
   return (
     <>
@@ -58,14 +65,14 @@ export default function Sidebar() {
           <div style={{ fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--text3)', padding: '8px 12px', marginBottom: 4, marginTop: 16 }}>
             Operations
           </div>
-          {navItems.slice(3, 7).map(item => (
+          {navItems.slice(3, 8).map(item => (
             <NavLink key={item.href} item={item} active={pathname === item.href} badgeCount={item.badge ? lowProducts.length : 0} onClick={() => setIsSidebarOpen(false)} />
           ))}
 
           <div style={{ fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--text3)', padding: '8px 12px', marginBottom: 4, marginTop: 16 }}>
             System
           </div>
-          {navItems.slice(7).map(item => (
+          {navItems.slice(8).map(item => (
             <NavLink key={item.href} item={item} active={pathname === item.href} badgeCount={0} onClick={() => setIsSidebarOpen(false)} />
           ))}
         </nav>
@@ -88,7 +95,7 @@ export default function Sidebar() {
               <div style={{ fontSize: 11, color: 'var(--text3)' }}>Administrator</div>
             </div>
             <button
-              onClick={() => confirm('Logout from AG Enterprises?')}
+              onClick={() => setLogoutDialog(true)}
               style={{ background: 'none', border: 'none', color: 'var(--text3)', cursor: 'pointer', fontSize: 15, transition: 'color 0.18s' }}
               title="Logout"
               suppressHydrationWarning
@@ -96,6 +103,37 @@ export default function Sidebar() {
           </div>
         </div>
       </aside>
+
+      {logoutDialog && (
+        <div style={{ position: 'fixed', inset: 0, background: 'var(--glass)', backdropFilter: 'blur(4px)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="animate-fade-up" style={{ background: 'var(--bg2)', padding: 32, borderRadius: 'var(--radius-lg)', maxWidth: 400, width: '90%', border: '1px solid var(--border)', boxShadow: '0 12px 40px rgba(0,0,0,0.1)' }}>
+            <h3 style={{ fontSize: 20, fontWeight: 600, marginBottom: 12, color: 'var(--red)' }}>Logout</h3>
+            <p style={{ color: 'var(--text2)', marginBottom: 24, lineHeight: 1.5 }}>
+              Are you sure you want to log out from AG Enterprises?
+            </p>
+            <div style={{ display: 'flex', gap: 12 }}>
+              <Button 
+                variant="red" 
+                onClick={() => {
+                  setLogoutDialog(false);
+                  showToast('Logged out successfully', 'info');
+                  router.push('/login');
+                }} 
+                fullWidth
+              >
+                Yes, Logout
+              </Button>
+              <Button 
+                variant="ghost" 
+                onClick={() => setLogoutDialog(false)} 
+                fullWidth
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

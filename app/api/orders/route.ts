@@ -30,6 +30,7 @@ export async function GET() {
       customerName: p.customerId ? p.customerId.name : 'Unknown',
       customerMobile: p.customerId ? p.customerId.mobile : '',
       productName: p.productName,
+      size: p.size || '',
       qty: p.qty,
       price: p.price,
       totalAmount: p.total + (p.taxAmount || 0),
@@ -56,7 +57,7 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     await dbConnect();
-    const { productId, customerName, customerMobile, productName, qty, price, totalAmount, taxAmount, priceType, status, items } = await req.json();
+    const { productId, customerName, customerMobile, productName, size, qty, price, totalAmount, taxAmount, priceType, status, items } = await req.json();
     
     if (!qty || qty <= 0) {
       return NextResponse.json({ error: 'Invalid quantity' }, { status: 400 });
@@ -98,6 +99,7 @@ export async function POST(req: Request) {
       customerName: customerName || 'Walk-in Customer',
       customerMobile: customerMobile || '',
       productName,
+      size: size || '',
       qty,
       price,
       totalAmount: expectedTotalAmount,

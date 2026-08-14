@@ -27,6 +27,7 @@ export async function POST(req: Request, { params }: any) {
 
     const log = await ScanLog.create({
       product: product.name,
+      size: product.size || '',
       type: 'out',
       qty,
       customer: `Monthly Tab: ${customer.name}`,
@@ -42,6 +43,7 @@ export async function POST(req: Request, { params }: any) {
       customerId: id,
       productId,
       productName: product.name,
+      size: product.size || '',
       qty,
       priceType,
       price: activePrice,

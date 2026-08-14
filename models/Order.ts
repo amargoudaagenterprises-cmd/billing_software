@@ -5,6 +5,7 @@ export interface IOrder extends Document {
   customerName: string;
   customerMobile: string;
   productName: string;
+  size?: string;
   qty: number;
   price: number;
   totalAmount: number;
@@ -15,6 +16,7 @@ export interface IOrder extends Document {
   items?: Array<{
     productId?: string | mongoose.Types.ObjectId;
     productName: string;
+    size?: string;
     qty: number;
     price: number;
     total: number;
@@ -27,6 +29,7 @@ const OrderSchema: Schema = new Schema({
   customerName: { type: String, required: true },
   customerMobile: { type: String, required: false },
   productName: { type: String, required: true },
+  size: { type: String, required: false, default: '' },
   qty: { type: Number, required: true },
   price: { type: Number, required: true },
   totalAmount: { type: Number, required: true },
@@ -37,6 +40,7 @@ const OrderSchema: Schema = new Schema({
   items: [{
     productId: { type: Schema.Types.ObjectId, ref: 'Product', required: false },
     productName: { type: String, required: true },
+    size: { type: String, required: false, default: '' },
     qty: { type: Number, required: true },
     price: { type: Number, required: true },
     total: { type: Number, required: true },

@@ -2,13 +2,15 @@
 
 import { Suspense, useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { MonthlyCustomer, MonthlyPurchase } from '@/types';
+import { MonthlyCustomer, MonthlyPurchase, Product } from '@/types';
 import { PageHeader, Card, CardHead, CardBody, Button, Table, Field, Input, Select, EmptyState, Pill, tdStyle, tdMonoStyle, Pagination } from '@/components/ui';
 import { useStore } from '@/context/StoreContext';
+import { DateRangeFilter, filterByDateRange } from '@/components/DateRangeFilter';
 
 interface PendingItem {
   productId: string;
   productName: string;
+  size?: string;
   qty: number;
   activePrice: number;
   priceType: 'customerPrice' | 'landingPrice' | 'ppPrice' | 'mrpPrice';
@@ -19,12 +21,14 @@ function CustomerLedgerContent() {
   const searchParams = useSearchParams();
   const id = searchParams.get('id');
   const router = useRouter();
-  const { products, showToast, setProductLocally, addScanLogLocally } = useStore();
+  const { products, vendors, showToast, setProductLocally, addScanLogLocally } = useStore();
   
+  const [billConfirmDialog, setBillConfirmDialog] = useState(false);
   const [customer, setCustomer] = useState<MonthlyCustomer | null>(null);
   const [purchases, setPurchases] = useState<MonthlyPurchase[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const [scanOutVendor, setScanOutVendor] = useState('');
   const [scanOutId, setScanOutId] = useState('');
   const [scanOutQty, setScanOutQty] = useState('1');
   const [selectedPriceType, setSelectedPriceType] = useState<'customerPrice' | 'landingPrice' | 'ppPrice' | 'mrpPrice'>('customerPrice');
@@ -36,8 +40,13 @@ function CustomerLedgerContent() {
 
   const [pendingList, setPendingList] = useState<PendingItem[]>([]);
 
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [sizeFilter, setSizeFilter] = useState('');
+
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const [selectedHistoricalBill, setSelectedHistoricalBill] = useState<MonthlyPurchase[] | null>(null);
+  const itemsPerPage = 30;
 
   useEffect(() => {
     if (id) fetchLedger();
@@ -117,6 +126,7 @@ function CustomerLedgerContent() {
       setPendingList([...pendingList, {
         productId,
         productName: selectedProduct.name,
+        size: selectedProduct.size || '',
         qty: newQty,
         activePrice,
         priceType,
@@ -211,7 +221,7 @@ function CustomerLedgerContent() {
   };
 
   const handleGenerateBill = async () => {
-    if (!confirm('Are you sure you want to generate the final bill for all unpaid items? This will mark them as Paid.')) return;
+    setBillConfirmDialog(false);
     setBilling(true);
     try {
       const res = await fetch(`/api/monthly-customers/${id}/generate-bill`, { 
@@ -245,23 +255,48 @@ function CustomerLedgerContent() {
   const paidPurchases = purchases.filter(p => p.status === 'Paid');
   const unpaidTotal = unpaidPurchases.reduce((sum, p) => sum + p.total, 0);
 
-  const totalPages = Math.ceil(purchases.length / itemsPerPage);
-  const paginatedPurchases = purchases.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  const filteredPurchases = purchases.filter(p => {
+    if (!filterByDateRange(p.createdAt, startDate, endDate)) return false;
+    if (sizeFilter && p.size) {
+      if (!p.size.toLowerCase().includes(sizeFilter.toLowerCase())) return false;
+    } else if (sizeFilter && !p.size) {
+      return false;
+    }
+    return true;
+  });
+
+  const totalPages = Math.ceil(filteredPurchases.length / itemsPerPage);
+  const paginatedPurchases = filteredPurchases.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   return (
     <>
       <style>{`
         @media print {
           @page { margin: 0; }
-          body, html { height: 100vh !important; overflow: hidden !important; background: #fff !important; }
-          header, nav, aside, .sidebar, .topbar, .page-header { display: none !important; }
-          .main-content, .content-area { padding: 0 !important; margin: 0 !important; }
-          #print-bill-area {
-            position: fixed; left: 0; top: 0; width: 100vw; height: 100vh;
-            background: #fff !important; z-index: 9999999;
-            margin: 0; padding: 40px !important; box-sizing: border-box; color: #000 !important;
+          html, body, div, section, main, article, table, tbody, tr, td, th {
+            position: static !important;
+            overflow: visible !important;
+            height: auto !important;
+            max-height: none !important;
+            background: transparent !important;
           }
-          #print-bill-buttons, .generated-bill-title, .toast-container { display: none !important; }
+          body, html { background: #fff !important; }
+          body * { visibility: hidden !important; }
+          #print-bill-area, #print-bill-area * { 
+            visibility: visible !important; 
+          }
+          #print-bill-area {
+            position: absolute !important; 
+            left: 0 !important; 
+            top: 0 !important;
+            width: 100% !important; 
+            margin: 0 !important; 
+            padding: 10mm !important;
+            background: #fff !important;
+          }
+          #print-bill-buttons, .generated-bill-title, .toast-container { 
+            display: none !important; 
+          }
         }
       `}</style>
       
@@ -293,10 +328,21 @@ function CustomerLedgerContent() {
                   placeholder="e.g. AG-A1B2C3"
                 />
               </Field>
+              <Field label="Filter By Vendor (Optional)">
+                <Select value={scanOutVendor} onChange={e => {
+                  setScanOutVendor(e.target.value);
+                  setScanOutId('');
+                }}>
+                  <option value="">— All Vendors —</option>
+                  {vendors.map(v => <option key={v.id} value={v.name}>{v.name}</option>)}
+                </Select>
+              </Field>
               <Field label="Product (Manual Select)">
                 <Select value={scanOutId} onChange={e => setScanOutId(e.target.value)}>
                   <option value="">— select product —</option>
-                  {products.filter(p => p.isInscanned).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  {products
+                    .filter(p => scanOutVendor ? p.vendor === scanOutVendor : true)
+                    .map(p => <option key={p.id} value={p.id}>{p.size ? `${p.name} - ${p.size}` : p.name}</option>)}
                 </Select>
               </Field>
               <Field label="Quantity">
@@ -319,7 +365,7 @@ function CustomerLedgerContent() {
               </Field>
 
               <Button 
-                variant="ghost" 
+                variant="gold" 
                 onClick={() => {
                   if (!scanOutId) {
                     showToast('Please select a product first', 'error');
@@ -327,7 +373,7 @@ function CustomerLedgerContent() {
                   }
                   addToPendingList(scanOutId, parseInt(scanOutQty) || 1, selectedPriceType);
                 }}
-                style={{ marginBottom: 16, border: '1px solid var(--border)', background: 'var(--bg2)' }}
+                style={{ marginBottom: 16 }}
               >
                 + Add to List
               </Button>
@@ -340,6 +386,7 @@ function CustomerLedgerContent() {
                       <thead>
                         <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left', color: 'var(--text3)' }}>
                           <th style={{ padding: '6px 4px' }}>Item</th>
+                          <th style={{ padding: '6px 4px' }}>Size</th>
                           <th style={{ padding: '6px 4px' }}>Qty</th>
                           <th style={{ padding: '6px 4px' }}>Pricing</th>
                           <th style={{ padding: '6px 4px', textAlign: 'right' }}>Subtotal</th>
@@ -360,6 +407,9 @@ function CustomerLedgerContent() {
                                   return <span style={{ marginLeft: 6, color: isLow ? 'var(--red)' : 'var(--text3)', fontWeight: isLow ? 600 : 400 }}>({stock} left in stock)</span>;
                                 })()}
                               </div>
+                            </td>
+                            <td style={{ padding: '8px 4px', color: 'var(--text)' }}>
+                              <div style={{ fontWeight: 500 }}>{item.size || '-'}</div>
                             </td>
                             <td style={{ padding: '8px 4px', color: 'var(--text2)' }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -391,7 +441,29 @@ function CustomerLedgerContent() {
                   </div>
                   
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, borderTop: '1px solid var(--border)' }}>
-                    <span style={{ fontSize: 12, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: 1 }}>Total Pending Amount</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <span style={{ fontSize: 12, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: 1 }}>Total Pending Amount</span>
+                      <select 
+                        onChange={(e) => {
+                          const newPriceType = e.target.value as PendingItem['priceType'];
+                          if (newPriceType) {
+                            const newList = pendingList.map(item => {
+                              const prod = products.find(p => p.id === item.productId);
+                              const activePrice = prod ? (prod[newPriceType] as number ?? prod.price ?? 0) : item.activePrice;
+                              return { ...item, priceType: newPriceType, activePrice, subtotal: item.qty * activePrice };
+                            });
+                            setPendingList(newList);
+                          }
+                        }}
+                        style={{ padding: '4px 8px', borderRadius: 4, border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', fontSize: 12, cursor: 'pointer' }}
+                      >
+                        <option value="">-- Apply to all --</option>
+                        <option value="customerPrice">Customer Price</option>
+                        <option value="landingPrice">Landing Price</option>
+                        <option value="ppPrice">PP Price</option>
+                        <option value="mrpPrice">MRP Price</option>
+                      </select>
+                    </div>
                     <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 24, color: 'var(--gold)', letterSpacing: 1 }}>
                       ₹{pendingList.reduce((sum, item) => sum + item.subtotal, 0).toLocaleString('en-IN')}
                     </span>
@@ -399,7 +471,7 @@ function CustomerLedgerContent() {
                 </div>
               )}
 
-              <Button variant="gold" fullWidth onClick={handleConfirmTabAdd} disabled={adding || pendingList.length === 0}>
+              <Button variant="gold" fullWidth onClick={handleConfirmTabAdd} disabled={adding}>
                 {adding ? 'Adding...' : '▼ Confirm & Add All to Tab'}
               </Button>
             </CardBody>
@@ -428,7 +500,7 @@ function CustomerLedgerContent() {
                       Apply 18% GST
                     </label>
                   </div>
-                  <Button variant="red" disabled={unpaidPurchases.length === 0 || billing} onClick={handleGenerateBill}>
+                  <Button variant="red" disabled={unpaidPurchases.length === 0 || billing} onClick={() => setBillConfirmDialog(true)}>
                     {billing ? 'Generating...' : 'Generate Final Bill'}
                   </Button>
                 </div>
@@ -437,85 +509,76 @@ function CustomerLedgerContent() {
               {generatedBill && (
                 <div id="print-bill-area" className="animate-fade-up" style={{ marginTop: 24 }}>
                   <div className="generated-bill-title" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, color: 'var(--text3)', marginBottom: 8 }}>Generated Consolidated Bill</div>
-                  <div className="bill-preview">
-                    <div style={{ marginBottom: 20 }}>
-                      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-                        <div style={{ fontSize: 32, fontWeight: 400, color: '#2563eb', letterSpacing: -0.5 }}>AG</div>
-                        <div style={{ fontSize: 28, fontWeight: 800, color: '#0f172a', letterSpacing: 1 }}>ENTERPRISES</div>
-                      </div>
-                      <div style={{ fontSize: 11, letterSpacing: 1.5, color: '#64748b', textTransform: 'uppercase', fontWeight: 600, marginTop: 4 }}>Paints and Painting Services</div>
-                    </div>
+                  <div className="bill-preview" style={{ padding: 16, border: '2px solid #000', borderRadius: 8, fontFamily: "'Times New Roman', serif", color: '#000', background: '#fff' }}>
                     
-                    <div style={{ borderBottom: '1px solid #eee', marginBottom: 20 }}></div>
-
-                    <div className="bill-flex-row" style={{ marginBottom: 40 }}>
+                    {/* Header */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #000', paddingBottom: 12, marginBottom: 16 }}>
                       <div>
-                        <p style={{ margin: '0 0 4px', color: '#333', fontSize: 13 }}>Bill To (Monthly Tab):</p>
-                        <p style={{ margin: 0, fontWeight: 700, fontSize: 14, color: '#000' }}>{generatedBill.order.customerName}</p>
-                        {generatedBill.order.customerMobile && <p style={{ margin: '2px 0 0', color: '#333', fontSize: 13 }}>+91 {generatedBill.order.customerMobile}</p>}
+                        <div style={{ fontWeight: 700, fontSize: 14, textTransform: 'uppercase', letterSpacing: 1 }}>BILL / CASH MEMO</div>
+                        <h1 style={{ margin: '4px 0', fontSize: 32, fontWeight: 800, letterSpacing: 1 }}>AG ENTERPRISES</h1>
+                        <div style={{ fontSize: 14, fontWeight: 600 }}>Paints & Painting Services</div>
+                        <div style={{ fontSize: 13, marginTop: 4 }}>Opp. Government Hospital, Near Union Bank, Saidapur 585221</div>
+                        <div style={{ fontSize: 13 }}>Phone: +91 86604 11135</div>
                       </div>
-                      <div style={{ textAlign: 'right', color: '#333', fontSize: 13, lineHeight: '1.6' }}>
-                        <div>Invoice Date: {new Date(generatedBill.order.time).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' })}</div>
-                        <div>Time: {new Date(generatedBill.order.time).toLocaleTimeString('en-US', { hour: '2-digit', minute:'2-digit' })}</div>
+                      <div style={{ textAlign: 'right', fontSize: 14, lineHeight: 1.6 }}>
+                        <div><strong>Date:</strong> {new Date(generatedBill.order.time).toLocaleDateString('en-IN', { month: '2-digit', day: '2-digit', year: 'numeric' })}</div>
+                        <div><strong>Time:</strong> {new Date(generatedBill.order.time).toLocaleTimeString('en-US', { hour: '2-digit', minute:'2-digit' })}</div>
+                        <div style={{ marginTop: 8 }}><strong>Payment:</strong> Cash / UPI</div>
                       </div>
                     </div>
 
-                    <div style={{ borderTop: '2px solid #eee', borderBottom: '2px solid #eee', marginBottom: 20 }}>
-                  <div className="table-responsive-wrapper">
-                    <table style={{ width: '100%', borderCollapse: 'collapse', whiteSpace: 'nowrap' }}>
+                    {/* Customer Info */}
+                    {generatedBill.order.customerName && (
+                      <div style={{ marginBottom: 16, fontSize: 15 }}>
+                        <strong>Customer Name:</strong> {generatedBill.order.customerName} {generatedBill.order.customerMobile && `(+91 ${generatedBill.order.customerMobile})`}
+                      </div>
+                    )}
+
+                    {/* Table */}
+                    <table style={{ width: '100%', borderCollapse: 'collapse', border: '2px solid #000', fontSize: 14, marginBottom: 0 }}>
                       <thead>
-                        <tr>
-                          <th style={{ padding: '12px 0', textAlign: 'left', fontSize: 13, fontWeight: 700, color: '#000' }}>Description</th>
-                          <th style={{ padding: '12px 0', textAlign: 'center', fontSize: 13, fontWeight: 700, color: '#000' }}>Unit Price</th>
-                          <th style={{ padding: '12px 0', textAlign: 'center', fontSize: 13, fontWeight: 700, color: '#000' }}>Qty</th>
-                          <th style={{ padding: '12px 0', textAlign: 'right', fontSize: 13, fontWeight: 700, color: '#000' }}>Subtotal</th>
+                        <tr style={{ borderBottom: '2px solid #000' }}>
+                          <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center', width: 60 }}>SL.No</th>
+                          <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'left' }}>PARTICULARS</th>
+                          <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center', width: 80 }}>SIZE</th>
+                          <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center', width: 60 }}>QTY</th>
+                          <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'right', width: 100 }}>RATE</th>
+                          <th style={{ padding: 8, textAlign: 'right', width: 120 }}>AMOUNT (₹)</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {generatedBill.purchases.map((purchase: any, i: number) => (
-                          <tr key={i} style={{ borderBottom: i !== generatedBill.purchases.length - 1 ? '1px solid #f5f5f5' : 'none' }}>
-                            <td style={{ padding: '12px 0', fontSize: 13, color: '#333' }}>{purchase.productName}</td>
-                            <td style={{ padding: '12px 0', textAlign: 'center', fontSize: 13, color: '#333' }}>{purchase.price.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
-                            <td style={{ padding: '12px 0', textAlign: 'center', fontSize: 13, color: '#333' }}>{purchase.qty}</td>
-                            <td style={{ padding: '12px 0', textAlign: 'right', fontSize: 13, color: '#333' }}>{purchase.total.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
+                        {generatedBill.purchases.map((purchase: any, idx: number) => (
+                          <tr key={idx} style={{ borderBottom: '1px solid #000' }}>
+                            <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center' }}>{idx + 1}</td>
+                            <td style={{ padding: 8, borderRight: '1px solid #000' }}>{purchase.productName}</td>
+                            <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center' }}>{purchase.size || '-'}</td>
+                            <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center' }}>{purchase.qty}</td>
+                            <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'right' }}>{purchase.price.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
+                            <td style={{ padding: 8, textAlign: 'right' }}>{purchase.total.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
                           </tr>
                         ))}
+                        {/* Totals */}
+                        <tr style={{ borderTop: '2px solid #000' }}>
+                          <td colSpan={4} style={{ borderRight: '1px solid #000' }}></td>
+                          <td style={{ padding: 8, borderRight: '1px solid #000', fontWeight: 'bold', textAlign: 'right' }}>Subtotal:</td>
+                          <td style={{ padding: 8, textAlign: 'right' }}>{(generatedBill.order.totalAmount - (generatedBill.order.taxAmount || 0)).toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
+                        </tr>
+                        {generatedBill.order.taxAmount > 0 && (
+                          <tr>
+                            <td colSpan={4} style={{ borderRight: '1px solid #000' }}></td>
+                            <td style={{ padding: 8, borderRight: '1px solid #000', fontWeight: 'bold', textAlign: 'right' }}>TAX (18%):</td>
+                            <td style={{ padding: 8, textAlign: 'right' }}>{generatedBill.order.taxAmount.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
+                          </tr>
+                        )}
+                        <tr style={{ borderTop: '2px solid #000' }}>
+                          <td colSpan={4} style={{ borderRight: '1px solid #000' }}></td>
+                          <td style={{ padding: 8, borderRight: '1px solid #000', fontWeight: 'bold', fontSize: 16, textAlign: 'right' }}>TOTAL AMOUNT:</td>
+                          <td style={{ padding: 8, fontWeight: 'bold', fontSize: 16, textAlign: 'right' }}>{generatedBill.order.totalAmount.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
+                        </tr>
                       </tbody>
                     </table>
-                  </div>
-                    </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 60 }}>
-                      <div style={{ width: '220px', textAlign: 'right', fontSize: 13, color: '#333', lineHeight: '1.8' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span>Subtotal:</span>
-                          <span>₹{(generatedBill.order.totalAmount - (generatedBill.order.taxAmount || 0)).toLocaleString('en-IN', {minimumFractionDigits: 2})}</span>
-                        </div>
-                        {generatedBill.order.taxAmount > 0 && (
-                          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                            <span>TAX (18%):</span>
-                            <span>₹{generatedBill.order.taxAmount.toLocaleString('en-IN', {minimumFractionDigits: 2})}</span>
-                          </div>
-                        )}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: 15, color: '#000', marginTop: 4 }}>
-                          <span>Grand Total:</span>
-                          <span>₹{generatedBill.order.totalAmount.toLocaleString('en-IN', {minimumFractionDigits: 2})}</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div style={{ borderBottom: '1px solid #eee', marginBottom: 20 }}></div>
-                    <div className="bill-flex-row" style={{ alignItems: 'flex-end', fontSize: 11, color: '#555', lineHeight: '1.6' }}>
-                      <div>
-                        <div style={{ fontWeight: 800, color: '#000', fontSize: 13, marginBottom: 4 }}>AG Enterprises</div>
-                        <div>Opp. Government Hospital, Near Union Bank,</div>
-                        <div>Saidapur, Karnataka 585221</div>
-                        <div style={{ marginTop: 4, color: '#333' }}><strong>Phone:</strong> +91 86604 11135</div>
-                      </div>
-                      <div style={{ textAlign: 'right' }}>
-                        <div style={{ fontWeight: 600, color: '#333', marginBottom: 2 }}>Payment details:</div>
-                        <div>Cash / UPI</div>
-                      </div>
-                    </div>
+                    {/* Footer Removed */}
                   </div>
                   <div style={{ display: 'flex', gap: 10, marginTop: 10 }} id="print-bill-buttons">
                     <Button variant="ghost" style={{ flex: 1 }} onClick={() => {
@@ -532,19 +595,48 @@ function CustomerLedgerContent() {
 
         {/* PURCHASES LIST */}
         <Card>
-          <CardHead title="Purchase History" />
+          <CardHead 
+            title="Purchase History" 
+            right={
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                {(startDate || endDate) && filteredPurchases.length > 0 && (
+                  <Button variant="ghost" size="sm" onClick={() => setSelectedHistoricalBill(filteredPurchases)}>
+                    ⎙ Print All Items
+                  </Button>
+                )}
+                <DateRangeFilter 
+                  startDate={startDate} endDate={endDate} 
+                  onStartDateChange={setStartDate} onEndDateChange={setEndDate} 
+                />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 12px', flex: '1 1 120px' }}>
+                  <span style={{ color: 'var(--text3)' }}>⌕</span>
+                  <input
+                    type="text"
+                    placeholder="Filter size…"
+                    value={sizeFilter}
+                    onChange={e => setSizeFilter(e.target.value)}
+                    style={{ background: 'none', border: 'none', outline: 'none', fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: 'var(--text)', width: '100%' }}
+                  />
+                </div>
+              </div>
+            }
+          />
           <CardBody style={{ padding: 0 }}>
             {purchases.length === 0 ? (
               <EmptyState message="No purchases found for this customer." icon="🛍️" />
             ) : (
               <>
-                <Table headers={['Date', 'Product', 'Qty', 'Unit Price', 'Total', 'Status']}>
+                <Table headers={['Date', 'Product', 'Size', 'Vendor', 'Qty', 'Unit Price', 'Total', 'Status', 'Action']}>
                   {paginatedPurchases.map(p => (
                     <tr key={p.id}>
                       <td style={tdMonoStyle}>{new Date(p.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}</td>
                       <td style={tdStyle}>
                         <div style={{ fontWeight: 500 }}>{p.productName}</div>
                         <div style={{ fontSize: 11, color: 'var(--text3)', textTransform: 'capitalize' }}>{p.priceType.replace(/([A-Z])/g, ' $1').trim()}</div>
+                      </td>
+                      <td style={tdStyle}>{p.size || '-'}</td>
+                      <td style={{ ...tdStyle, color: 'var(--text3)' }}>
+                        {products.find(prod => prod.id === p.productId)?.vendor || '-'}
                       </td>
                       <td style={tdMonoStyle}>{p.qty}</td>
                       <td style={tdMonoStyle}>₹{p.price.toLocaleString('en-IN')}</td>
@@ -561,13 +653,17 @@ function CustomerLedgerContent() {
                       <td style={tdStyle}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           <Pill variant={p.status === 'Paid' ? 'ok' : 'out'}>{p.status}</Pill>
-
                         </div>
+                      </td>
+                      <td style={tdStyle}>
+                        <Button variant="ghost" size="sm" onClick={() => setSelectedHistoricalBill([p])}>
+                          ⎙ Print
+                        </Button>
                       </td>
                     </tr>
                   ))}
                 </Table>
-                {purchases.length > 0 && (
+                {filteredPurchases.length > 0 && (
                   <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
                 )}
               </>
@@ -575,6 +671,127 @@ function CustomerLedgerContent() {
           </CardBody>
         </Card>
       </div>
+
+      {selectedHistoricalBill && (
+        <div className="modal-backdrop" style={{ position: 'fixed', inset: 0, background: '#f8fafc', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 20px', overflowY: 'auto' }}>
+          <div id="print-bill-area" style={{ background: '#fff', padding: 40, borderRadius: 12, width: '100%', maxWidth: 800, margin: 'auto', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+              <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, color: 'var(--text3)' }}>Historical Bill Preview</div>
+              <button onClick={() => setSelectedHistoricalBill(null)} id="print-bill-buttons" style={{ background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', color: '#666' }}>×</button>
+            </div>
+            
+            <div className="bill-preview" style={{ padding: 16, border: '2px solid #000', borderRadius: 8, fontFamily: "'Times New Roman', serif", color: '#000', background: '#fff' }}>
+              
+              {/* Header */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #000', paddingBottom: 12, marginBottom: 16 }}>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14, textTransform: 'uppercase', letterSpacing: 1 }}>BILL / CASH MEMO</div>
+                  <h1 style={{ margin: '4px 0', fontSize: 32, fontWeight: 800, letterSpacing: 1 }}>AG ENTERPRISES</h1>
+                  <div style={{ fontSize: 14, fontWeight: 600 }}>Paints & Painting Services</div>
+                  <div style={{ fontSize: 13, marginTop: 4 }}>Opp. Government Hospital, Near Union Bank, Saidapur 585221</div>
+                  <div style={{ fontSize: 13 }}>Phone: +91 86604 11135</div>
+                </div>
+                <div style={{ textAlign: 'right', fontSize: 14, lineHeight: 1.6 }}>
+                  <div><strong>Date:</strong> {new Date().toLocaleDateString('en-IN', { month: '2-digit', day: '2-digit', year: 'numeric' })}</div>
+                  <div><strong>Time:</strong> {new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute:'2-digit' })}</div>
+                  <div style={{ marginTop: 8 }}><strong>Payment:</strong> Cash / UPI</div>
+                </div>
+              </div>
+
+              {/* Customer Info */}
+              {customer.name && (
+                <div style={{ marginBottom: 16, fontSize: 15 }}>
+                  <strong>Customer Name:</strong> {customer.name} {customer.mobile && `(+91 ${customer.mobile})`}
+                </div>
+              )}
+
+              {/* Table */}
+              <table style={{ width: '100%', borderCollapse: 'collapse', border: '2px solid #000', fontSize: 14, marginBottom: 0 }}>
+                <thead>
+                  <tr style={{ borderBottom: '2px solid #000' }}>
+                    <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center', width: 60 }}>SL.No</th>
+                    <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'left' }}>PARTICULARS</th>
+                    <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center', width: 80 }}>SIZE</th>
+                    <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center', width: 60 }}>QTY</th>
+                    <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'right', width: 100 }}>RATE</th>
+                    <th style={{ padding: 8, textAlign: 'right', width: 120 }}>AMOUNT (₹)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selectedHistoricalBill.map((item, idx) => (
+                    <tr key={idx} style={{ borderBottom: '1px solid #000' }}>
+                      <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center' }}>{idx + 1}</td>
+                      <td style={{ padding: 8, borderRight: '1px solid #000' }}>
+                        <div>{item.productName}</div>
+                        <div style={{ fontSize: 11, color: '#666' }}>{new Date(item.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}</div>
+                      </td>
+                      <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center' }}>{item.size || '-'}</td>
+                      <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center' }}>{item.qty}</td>
+                      <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'right' }}>{item.price.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
+                      <td style={{ padding: 8, textAlign: 'right' }}>{item.total.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
+                    </tr>
+                  ))}
+                  {/* Totals */}
+                  <tr style={{ borderTop: '2px solid #000' }}>
+                    <td colSpan={4} style={{ borderRight: '1px solid #000' }}></td>
+                    <td style={{ padding: 8, borderRight: '1px solid #000', fontWeight: 'bold', textAlign: 'right' }}>Subtotal:</td>
+                    <td style={{ padding: 8, textAlign: 'right' }}>{selectedHistoricalBill.reduce((sum, p) => sum + p.total - (p.taxAmount || 0), 0).toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
+                  </tr>
+                  {selectedHistoricalBill.reduce((sum, p) => sum + (p.taxAmount || 0), 0) > 0 && (
+                    <tr>
+                      <td colSpan={4} style={{ borderRight: '1px solid #000' }}></td>
+                      <td style={{ padding: 8, borderRight: '1px solid #000', fontWeight: 'bold', textAlign: 'right' }}>TAX (18%):</td>
+                      <td style={{ padding: 8, textAlign: 'right' }}>{selectedHistoricalBill.reduce((sum, p) => sum + (p.taxAmount || 0), 0).toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
+                    </tr>
+                  )}
+                  <tr style={{ borderTop: '2px solid #000' }}>
+                    <td colSpan={4} style={{ borderRight: '1px solid #000' }}></td>
+                    <td style={{ padding: 8, borderRight: '1px solid #000', fontWeight: 'bold', fontSize: 16, textAlign: 'right' }}>TOTAL AMOUNT:</td>
+                    <td style={{ padding: 8, fontWeight: 'bold', fontSize: 16, textAlign: 'right' }}>{selectedHistoricalBill.reduce((sum, p) => sum + p.total, 0).toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              {/* Footer Removed */}
+            </div>
+            <div id="print-bill-buttons" style={{ display: 'flex', gap: 12, marginTop: 30 }}>
+              <Button variant="ghost" fullWidth onClick={() => setSelectedHistoricalBill(null)}>Cancel</Button>
+              <Button variant="gold" fullWidth onClick={() => {
+                window.print();
+                showToast('Bill sent to printer', 'info');
+              }}>
+                ⎙ Print Bill
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+      {billConfirmDialog && (
+        <div style={{ position: 'fixed', inset: 0, background: 'var(--glass)', backdropFilter: 'blur(4px)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="animate-fade-up" style={{ background: 'var(--bg2)', padding: 32, borderRadius: 'var(--radius-lg)', maxWidth: 400, width: '90%', border: '1px solid var(--border)', boxShadow: '0 12px 40px rgba(0,0,0,0.1)' }}>
+            <h3 style={{ fontSize: 20, fontWeight: 600, marginBottom: 12, color: 'var(--text)' }}>Generate Final Bill</h3>
+            <p style={{ color: 'var(--text2)', marginBottom: 24, lineHeight: 1.5 }}>
+              Are you sure you want to generate the final bill for all unpaid items? This will permanently mark them as <strong>Paid</strong>.
+            </p>
+            <div style={{ display: 'flex', gap: 12 }}>
+              <Button 
+                variant="gold" 
+                onClick={handleGenerateBill} 
+                fullWidth
+              >
+                Yes, Generate Bill
+              </Button>
+              <Button 
+                variant="ghost" 
+                onClick={() => setBillConfirmDialog(false)} 
+                fullWidth
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

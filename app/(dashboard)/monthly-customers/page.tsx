@@ -5,11 +5,14 @@ import Link from 'next/link';
 import { MonthlyCustomer } from '@/types';
 import { PageHeader, Card, CardHead, CardBody, Button, Table, Field, Input, EmptyState, tdStyle, tdMonoStyle } from '@/components/ui';
 import { useStore } from '@/context/StoreContext';
+import { DateRangeFilter, filterByDateRange } from '@/components/DateRangeFilter';
 
 export default function MonthlyCustomersPage() {
   const { showToast } = useStore();
   const [customers, setCustomers] = useState<MonthlyCustomer[]>([]);
   const [loading, setLoading] = useState(true);
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   
   const [showAdd, setShowAdd] = useState(false);
   const [name, setName] = useState('');
@@ -114,16 +117,27 @@ export default function MonthlyCustomersPage() {
         </div>
       )}
 
-      <Card>
-        <CardHead title="Customer Directory" />
-        <CardBody style={{ padding: 0 }}>
-          {loading ? (
-            <div style={{ padding: 40, textAlign: 'center', color: 'var(--text3)' }}>Loading customers...</div>
-          ) : customers.length === 0 ? (
-            <EmptyState message="No monthly customers found. Create a profile to start tracking tabs." icon="👥" />
-          ) : (
-            <Table headers={['Name', 'Mobile', 'Address', 'Profile Created', 'Purchased Qty', 'Action']}>
-              {customers.map(c => (
+      {(() => {
+        const filteredCustomers = customers.filter(c => filterByDateRange(c.createdAt, startDate, endDate));
+        return (
+          <Card>
+            <CardHead 
+              title="Customer Directory" 
+              right={
+                <DateRangeFilter 
+                  startDate={startDate} endDate={endDate} 
+                  onStartDateChange={setStartDate} onEndDateChange={setEndDate} 
+                />
+              }
+            />
+            <CardBody style={{ padding: 0 }}>
+              {loading ? (
+                <div style={{ padding: 40, textAlign: 'center', color: 'var(--text3)' }}>Loading customers...</div>
+              ) : filteredCustomers.length === 0 ? (
+                <EmptyState message="No monthly customers found for this period." icon="👥" />
+              ) : (
+                <Table headers={['Name', 'Mobile', 'Address', 'Profile Created', 'Purchased Qty', 'Action']}>
+                  {filteredCustomers.map(c => (
                 <tr key={c.id}>
                   <td style={{ ...tdStyle, fontWeight: 500 }}>{c.name}</td>
                   <td style={tdMonoStyle}>{c.mobile}</td>
@@ -141,6 +155,8 @@ export default function MonthlyCustomersPage() {
           )}
         </CardBody>
       </Card>
+      );
+      })()}
     </div>
   );
 }

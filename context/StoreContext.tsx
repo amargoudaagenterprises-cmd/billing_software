@@ -1,19 +1,22 @@
 'use client';
 
 import React, { createContext, useContext, useState, useCallback, ReactNode, useEffect } from 'react';
-import { Product, ScanLogEntry, ToastState, ToastType } from '@/types';
+import { Product, ScanLogEntry, ToastState, ToastType, Vendor } from '@/types';
 
 const LOW_THRESH = 5;
 
 interface StoreContextValue {
   products: Product[];
+  vendors: Vendor[];
   scanLog: ScanLogEntry[];
   toast: ToastState;
   lowThresh: number;
   isLoading: boolean;
-  addProduct: (name: string, landingPrice: number, customerPrice: number, ppPrice: number, mrpPrice: number, qty: number, vendor: string) => Promise<Product | null>;
+  addVendor: (name: string) => Promise<boolean>;
+  deleteVendor: (id: string) => Promise<boolean>;
+  addProduct: (name: string, landingPrice: number, customerPrice: number, ppPrice: number, mrpPrice: number, qty: number, vendor: string, size?: string) => Promise<Product | null>;
   updateProductQty: (id: string, qty: number) => Promise<void>;
-  updateProduct: (id: string, name: string, landingPrice: number, customerPrice: number, ppPrice: number, mrpPrice: number, qty: number, vendor: string) => Promise<void>;
+  updateProduct: (id: string, name: string, landingPrice: number, customerPrice: number, ppPrice: number, mrpPrice: number, qty: number, vendor: string, size?: string) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
   doInscan: (productId: string, qty: number) => Promise<void>;
   doOutscan: (productId: string, qty: number, customer: string) => Promise<{ product: Product; qty: number; customer: string } | null>;
@@ -29,6 +32,7 @@ const StoreContext = createContext<StoreContextValue | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [products, setProducts] = useState<Product[]>([]);
+  const [vendors, setVendors] = useState<Vendor[]>([]);
   const [scanLog, setScanLog] = useState<ScanLogEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [toast, setToast] = useState<ToastState>({ message: '', type: 'success', visible: false });
@@ -37,11 +41,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     async function fetchData() {
       try {
-        const [prodRes, scanRes] = await Promise.all([
+        const [prodRes, scanRes, vendRes] = await Promise.all([
           fetch('/api/products'),
-          fetch('/api/scan')
+          fetch('/api/scan'),
+          fetch('/api/vendors')
         ]);
         if (prodRes.ok) setProducts(await prodRes.json());
+        if (vendRes.ok) setVendors(await vendRes.json());
         if (scanRes.ok) {
           const logs = await scanRes.json();
           setScanLog(logs.map((l: any) => ({ ...l, time: new Date(l.time) })));
@@ -61,12 +67,50 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setToast(t => (t.id === id ? { ...t, visible: false } : t)), 2800);
   }, []);
 
-  const addProduct = useCallback(async (name: string, landingPrice: number, customerPrice: number, ppPrice: number, mrpPrice: number, qty: number, vendor: string): Promise<Product | null> => {
+  const addVendor = useCallback(async (name: string): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/vendors', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name })
+      });
+      if (res.ok) {
+        const v = await res.json();
+        setVendors(prev => [...prev, v].sort((a, b) => a.name.localeCompare(b.name)));
+        return true;
+      }
+      const err = await res.json();
+      showToast(err.error || 'Failed to add vendor', 'error');
+      return false;
+    } catch (e) {
+      showToast('An error occurred', 'error');
+      return false;
+    }
+  }, [showToast]);
+
+  const deleteVendor = useCallback(async (id: string): Promise<boolean> => {
+    try {
+      const res = await fetch(`/api/vendors/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        setVendors(prev => prev.filter(v => v.id !== id));
+        showToast('Vendor deleted successfully', 'success');
+        return true;
+      }
+      const err = await res.json();
+      showToast(err.error || 'Failed to delete vendor', 'error');
+      return false;
+    } catch (e) {
+      showToast('An error occurred', 'error');
+      return false;
+    }
+  }, [showToast]);
+
+  const addProduct = useCallback(async (name: string, landingPrice: number, customerPrice: number, ppPrice: number, mrpPrice: number, qty: number, vendor: string, size?: string): Promise<Product | null> => {
     try {
       const res = await fetch('/api/products', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, landingPrice, customerPrice, ppPrice, mrpPrice, qty, vendor })
+        body: JSON.stringify({ name, size, landingPrice, customerPrice, ppPrice, mrpPrice, qty, vendor })
       });
       if (res.ok) {
         const p = await res.json();
@@ -96,12 +140,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const updateProduct = useCallback(async (id: string, name: string, landingPrice: number, customerPrice: number, ppPrice: number, mrpPrice: number, qty: number, vendor: string) => {
+  const updateProduct = useCallback(async (id: string, name: string, landingPrice: number, customerPrice: number, ppPrice: number, mrpPrice: number, qty: number, vendor: string, size?: string) => {
     try {
       const res = await fetch(`/api/products/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, landingPrice, customerPrice, ppPrice, mrpPrice, qty, vendor })
+        body: JSON.stringify({ name, size, landingPrice, customerPrice, ppPrice, mrpPrice, qty, vendor })
       });
       if (res.ok) {
         const updated = await res.json();
@@ -178,8 +222,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   return (
     <StoreContext.Provider value={{
-      products, scanLog, toast, lowThresh: LOW_THRESH, isLoading,
-      addProduct, updateProductQty, updateProduct, deleteProduct,
+      products, vendors, scanLog, toast, lowThresh: LOW_THRESH, isLoading,
+      addVendor, deleteVendor, addProduct, updateProductQty, updateProduct, deleteProduct,
       doInscan, doOutscan, showToast, lowProducts,
       isSidebarOpen, setIsSidebarOpen,
       setProductLocally,

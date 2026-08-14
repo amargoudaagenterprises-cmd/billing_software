@@ -4,6 +4,7 @@ export interface IMonthlyPurchase extends Document {
   customerId: mongoose.Types.ObjectId;
   productId: mongoose.Types.ObjectId;
   productName: string;
+  size?: string;
   qty: number;
   priceType: string;
   price: number;
@@ -19,6 +20,7 @@ const MonthlyPurchaseSchema: Schema = new Schema({
   customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'MonthlyCustomer', required: true },
   productId: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },
   productName: { type: String, required: true },
+  size: { type: String, required: false, default: '' },
   qty: { type: Number, required: true },
   priceType: { type: String, required: true },
   price: { type: Number, required: true },

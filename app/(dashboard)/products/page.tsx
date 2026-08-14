@@ -6,22 +6,27 @@ import { useStore } from '@/context/StoreContext';
 import { Product } from '@/types';
 import {
   PageHeader, Button, Card, CardHead, CardBody,
-  Table, Pill, Field, Input, MiniBar,
+  Table, Pill, Field, Input, Select, MiniBar,
   EmptyState, tdStyle, tdMonoStyle, Pagination
 } from '@/components/ui';
 import BarcodeModal from '@/components/BarcodeModal';
+import { DateRangeFilter, filterByDateRange } from '@/components/DateRangeFilter';
 
 function ProductsContent() {
-  const { products, addProduct, updateProduct, deleteProduct, showToast } = useStore();
+  const { products, vendors, addProduct, updateProduct, deleteProduct, showToast } = useStore();
   const searchParams = useSearchParams();
 
   const [showForm, setShowForm]   = useState(false);
   const [filter, setFilter]       = useState('');
   const [vendorFilter, setVendorFilter] = useState('');
+  const [sizeFilter, setSizeFilter] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 30;
   const [barcodeProduct, setBarcodeProduct] = useState<Product | null>(null);
   const [newName, setNewName]     = useState('');
+  const [newSize, setNewSize]     = useState('');
   const [newLandingPrice, setNewLandingPrice] = useState('');
   const [newCustomerPrice, setNewCustomerPrice] = useState('');
   const [newPpPrice, setNewPpPrice] = useState('');
@@ -30,7 +35,9 @@ function ProductsContent() {
   const [newVendor, setNewVendor] = useState('');
 
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<Product | null>(null);
   const [editName, setEditName] = useState('');
+  const [editSize, setEditSize] = useState('');
   const [editLandingPrice, setEditLandingPrice] = useState('');
   const [editCustomerPrice, setEditCustomerPrice] = useState('');
   const [editPpPrice, setEditPpPrice] = useState('');
@@ -45,7 +52,7 @@ function ProductsContent() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [filter, vendorFilter]);
+  }, [filter, vendorFilter, sizeFilter, startDate, endDate]);
 
   const stockStatus = (p: Product) => {
     if (p.inscans === 0) return <Pill variant="out">Out of stock</Pill>;
@@ -62,9 +69,10 @@ function ProductsContent() {
       parseFloat(newPpPrice) || 0, 
       parseFloat(newMrpPrice) || 0,
       parseInt(newQty) || 0,
-      newVendor.trim()
+      newVendor.trim(),
+      newSize.trim()
     );
-    setNewName(''); setNewLandingPrice(''); setNewCustomerPrice(''); setNewPpPrice(''); setNewMrpPrice(''); setNewQty(''); setNewVendor('');
+    setNewName(''); setNewSize(''); setNewLandingPrice(''); setNewCustomerPrice(''); setNewPpPrice(''); setNewMrpPrice(''); setNewQty(''); setNewVendor('');
     setShowForm(false);
     setBarcodeProduct(p);
     showToast('Product added & Barcode generated!', 'success');
@@ -73,6 +81,7 @@ function ProductsContent() {
   const openEdit = (p: Product) => {
     setEditingProduct(p);
     setEditName(p.name);
+    setEditSize(p.size || '');
     setEditLandingPrice(String(p.landingPrice || 0));
     setEditCustomerPrice(String(p.customerPrice || p.price || 0));
     setEditPpPrice(String(p.ppPrice || 0));
@@ -92,26 +101,23 @@ function ProductsContent() {
       parseFloat(editPpPrice) || 0, 
       parseFloat(editMrpPrice) || 0,
       parseInt(editQty) || 0,
-      editVendor.trim()
+      editVendor.trim(),
+      editSize.trim()
     );
     setEditingProduct(null);
     showToast('Product updated successfully', 'success');
   };
 
-  const handleDelete = async (p: Product) => {
-    if (!confirm(`Delete "${p.name}"?`)) return;
-    await deleteProduct(p.id);
-    showToast('Product deleted', 'warn');
+  const handleDelete = (p: Product) => {
+    setDeleteConfirm(p);
   };
 
-  const uniqueVendors = Array.from(new Set(products.map(p => p.vendor).filter(v => v && v.trim().length > 0))).sort();
-
   const filtered = products.filter(p => {
-    const matchesSearch = filter 
-      ? p.name.toLowerCase().includes(filter.toLowerCase()) || (p.vendor && p.vendor.toLowerCase().includes(filter.toLowerCase()))
-      : true;
-    const matchesVendor = vendorFilter ? p.vendor === vendorFilter : true;
-    return matchesSearch && matchesVendor;
+    const matchName = p.name.toLowerCase().includes(filter.toLowerCase()) || p.id.includes(filter);
+    const matchSize = sizeFilter ? (p.size || '').toLowerCase().includes(sizeFilter.toLowerCase()) : true;
+    const matchVendor = vendorFilter ? p.vendor === vendorFilter : true;
+    const matchDate = filterByDateRange(p.createdAt, startDate, endDate);
+    return matchName && matchSize && matchVendor && matchDate;
   });
 
   const totalPages = Math.ceil(filtered.length / itemsPerPage);
@@ -122,7 +128,11 @@ function ProductsContent() {
       <PageHeader
         title="Products"
         subtitle="Manage your full inventory · Generate & print Barcodes"
-        action={<Button variant="gold" onClick={() => setShowForm(v => !v)}>+ Add Product</Button>}
+        action={
+          <div style={{ marginLeft: 'auto' }}>
+            <Button variant="gold" onClick={() => setShowForm(v => !v)}>+ Add Product</Button>
+          </div>
+        }
       />
 
       {showForm && (
@@ -136,6 +146,9 @@ function ProductsContent() {
           <div className="product-form-grid">
             <Field label="Product Name">
               <Input value={newName} onChange={e => setNewName(e.target.value)} placeholder="e.g. Asian Paints Apex Emulsion 20L" />
+            </Field>
+            <Field label="Size">
+              <Input type="text" value={newSize} onChange={e => setNewSize(e.target.value)} placeholder="e.g. 1L, 500g" />
             </Field>
             <Field label="Landing Price (₹)">
               <Input type="number" value={newLandingPrice} onChange={e => setNewLandingPrice(e.target.value)} placeholder="2000" />
@@ -153,7 +166,12 @@ function ProductsContent() {
               <Input type="number" value={newQty} onChange={e => setNewQty(e.target.value)} placeholder="50" />
             </Field>
             <Field label="Vendor (Optional)">
-              <Input value={newVendor} onChange={e => setNewVendor(e.target.value)} placeholder="e.g. Supplier XYZ" />
+              <Select value={newVendor} onChange={e => setNewVendor(e.target.value)}>
+                <option value="">-- No Vendor --</option>
+                {vendors.map(v => (
+                  <option key={v.id} value={v.name}>{v.name}</option>
+                ))}
+              </Select>
             </Field>
           </div>
           <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
@@ -167,27 +185,41 @@ function ProductsContent() {
         <CardHead
           title="All Products"
           right={
-            <div style={{ display: 'flex', gap: 12 }}>
-              {uniqueVendors.length > 0 && (
-                <div style={{ display: 'flex', alignItems: 'center', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 12px' }}>
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', width: '100%', justifyContent: 'flex-end' }}>
+              <DateRangeFilter 
+                startDate={startDate} endDate={endDate} 
+                onStartDateChange={setStartDate} onEndDateChange={setEndDate} 
+              />
+              {vendors.length > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 12px', flex: '1 1 140px' }}>
                   <select
                     value={vendorFilter}
                     onChange={e => setVendorFilter(e.target.value)}
-                    style={{ background: 'none', border: 'none', outline: 'none', fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: 'var(--text)', cursor: 'pointer' }}
+                    style={{ background: 'none', border: 'none', outline: 'none', fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: 'var(--text)', cursor: 'pointer', width: '100%' }}
                   >
                     <option value="">All Vendors</option>
-                    {uniqueVendors.map(v => <option key={v as string} value={v as string}>{v}</option>)}
+                    {vendors.map(v => <option key={v.id} value={v.name}>{v.name}</option>)}
                   </select>
                 </div>
               )}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 12px', flex: '1 1 120px' }}>
+                <span style={{ color: 'var(--text3)' }}>⌕</span>
+                <input
+                  type="text"
+                  placeholder="Filter size…"
+                  value={sizeFilter}
+                  onChange={e => setSizeFilter(e.target.value)}
+                  style={{ background: 'none', border: 'none', outline: 'none', fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: 'var(--text)', width: '100%' }}
+                />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 12px', flex: '1 1 160px' }}>
                 <span style={{ color: 'var(--text3)' }}>⌕</span>
                 <input
                   type="text"
                   placeholder="Filter products…"
                   value={filter}
                   onChange={e => setFilter(e.target.value)}
-                  style={{ background: 'none', border: 'none', outline: 'none', fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: 'var(--text)', width: 160 }}
+                  style={{ background: 'none', border: 'none', outline: 'none', fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: 'var(--text)', width: '100%' }}
                 />
               </div>
             </div>
@@ -197,11 +229,13 @@ function ProductsContent() {
           {filtered.length === 0
             ? <EmptyState message="No products found" />
             : (
-              <Table headers={['#', 'Product Name', 'Vendor', 'Landing Price', 'Customer Price', 'PP Price', 'MRP Price', 'Quantity', 'In-scan Qty', 'Stock', 'System Status', 'Barcode', 'Actions']}>
+              <Table headers={['#', 'Added Date', 'Product Name', 'Size', 'Vendor', 'Landing Price', 'Customer Price', 'PP Price', 'MRP Price', 'Quantity', 'In-scan Qty', 'Stock', 'System Status', 'Barcode', 'Actions']}>
                 {paginatedData.map(p => (
                   <tr key={p.id}>
                     <td style={tdMonoStyle}>{p.id.slice(-6).toUpperCase()}</td>
+                    <td style={tdStyle}>{p.createdAt ? new Date(p.createdAt).toLocaleDateString('en-IN') : '-'}</td>
                     <td style={{ ...tdStyle, fontWeight: 500 }}>{p.name}</td>
+                    <td style={tdStyle}>{p.size || '-'}</td>
                     <td style={tdStyle}>{p.vendor || '-'}</td>
                     <td style={tdMonoStyle}>₹{(p.landingPrice || 0).toLocaleString('en-IN')}</td>
                     <td style={tdMonoStyle}>₹{(p.customerPrice || p.price || 0).toLocaleString('en-IN')}</td>
@@ -270,6 +304,9 @@ function ProductsContent() {
             <Field label="Product Name">
               <Input value={editName} onChange={e => setEditName(e.target.value)} />
             </Field>
+            <Field label="Size">
+              <Input type="text" value={editSize} onChange={e => setEditSize(e.target.value)} />
+            </Field>
             <Field label="Landing Price (₹)">
               <Input type="number" value={editLandingPrice} onChange={e => setEditLandingPrice(e.target.value)} />
             </Field>
@@ -286,11 +323,46 @@ function ProductsContent() {
               <Input type="number" value={editQty} onChange={e => setEditQty(e.target.value)} />
             </Field>
             <Field label="Vendor">
-              <Input value={editVendor} onChange={e => setEditVendor(e.target.value)} />
+              <Select value={editVendor} onChange={e => setEditVendor(e.target.value)}>
+                <option value="">-- No Vendor --</option>
+                {vendors.map(v => (
+                  <option key={v.id} value={v.name}>{v.name}</option>
+                ))}
+              </Select>
             </Field>
             <div style={{ display: 'flex', gap: 10, marginTop: 24 }}>
               <Button variant="gold" fullWidth onClick={handleSaveEdit}>Save Changes</Button>
               <Button variant="ghost" fullWidth onClick={() => setEditingProduct(null)}>Cancel</Button>
+            </div>
+          </div>
+        </div>
+      )}
+      {deleteConfirm && (
+        <div style={{ position: 'fixed', inset: 0, background: 'var(--glass)', backdropFilter: 'blur(4px)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="animate-fade-up" style={{ background: 'var(--bg2)', padding: 32, borderRadius: 'var(--radius-lg)', maxWidth: 400, width: '90%', border: '1px solid var(--border)', boxShadow: '0 12px 40px rgba(0,0,0,0.1)' }}>
+            <h3 style={{ fontSize: 20, fontWeight: 600, marginBottom: 12, color: 'var(--red)' }}>Delete Product</h3>
+            <p style={{ color: 'var(--text2)', marginBottom: 24, lineHeight: 1.5 }}>
+              Are you sure you want to delete <strong>{deleteConfirm.name}</strong>? This action cannot be undone.
+            </p>
+            <div style={{ display: 'flex', gap: 12 }}>
+              <Button 
+                variant="red" 
+                onClick={async () => {
+                  await deleteProduct(deleteConfirm.id);
+                  setDeleteConfirm(null);
+                  showToast('Product deleted', 'warn');
+                }} 
+                fullWidth
+              >
+                Yes, Delete
+              </Button>
+              <Button 
+                variant="ghost" 
+                onClick={() => setDeleteConfirm(null)} 
+                fullWidth
+              >
+                Cancel
+              </Button>
             </div>
           </div>
         </div>

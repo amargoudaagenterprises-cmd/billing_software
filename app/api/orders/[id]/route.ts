@@ -14,6 +14,12 @@ export async function PUT(req: Request, { params }: any) {
     let order = await Order.findByIdAndUpdate(id, { status }, { new: true });
     if (!order) {
       order = await MonthlyPurchase.findByIdAndUpdate(id, { status }, { new: true });
+    } else if (order.priceType === 'monthlyBundle') {
+      // Sync the status to all individual monthly purchases that belong to this bill
+      await MonthlyPurchase.updateMany(
+        { billId: id },
+        { $set: { status } }
+      );
     }
     
     if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404 });

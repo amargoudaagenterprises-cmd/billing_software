@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useStore } from '@/context/StoreContext';
+import { Button } from '@/components/ui';
 
 const getLabel = (path: string) => {
   if (path.startsWith('/monthly-customers')) return 'Monthly Customers';
@@ -20,7 +21,28 @@ export default function Topbar() {
   const router = useRouter();
   const label = getLabel(pathname);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [logoutDialog, setLogoutDialog] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const { isSidebarOpen, setIsSidebarOpen, showToast } = useStore();
+  
+  const [isVisible, setIsVisible] = useState(true);
+  const lastScrollY = useRef(0);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const currentScrollY = window.scrollY;
+      // Only trigger if scrolled more than a threshold to avoid jitter
+      if (currentScrollY > lastScrollY.current + 10 && currentScrollY > 60) {
+        setIsVisible(false); // Scrolling down, hide
+      } else if (currentScrollY < lastScrollY.current - 10 || currentScrollY <= 60) {
+        setIsVisible(true); // Scrolling up, show
+      }
+      lastScrollY.current = currentScrollY;
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   return (
     <div
@@ -29,7 +51,8 @@ export default function Topbar() {
         width: '100%', height: 56, display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         padding: '0 32px', borderBottom: '1px solid var(--border)',
         background: 'rgba(255, 255, 255, 0.85)', backdropFilter: 'blur(16px)',
-        position: 'sticky', top: 0, zIndex: 50,
+        position: 'sticky', top: isVisible ? 0 : -60, zIndex: 50,
+        transition: 'top 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -109,12 +132,7 @@ export default function Topbar() {
                 ⚙ Admin Settings
               </button>
               <button
-                onClick={() => {
-                  if (confirm('Logout from AG Enterprises?')) {
-                    showToast('Logged out successfully', 'info');
-                    router.push('/login');
-                  }
-                }}
+                onClick={() => setLogoutDialog(true)}
                 style={{
                   width: '100%', padding: '8px 12px', border: 'none', borderRadius: 6,
                   background: 'none', color: 'var(--red)', textAlign: 'left',
@@ -131,6 +149,37 @@ export default function Topbar() {
           </>
         )}
       </div>
+
+      {logoutDialog && (
+        <div style={{ position: 'fixed', inset: 0, background: 'var(--glass)', backdropFilter: 'blur(4px)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="animate-fade-up" style={{ background: 'var(--bg2)', padding: 32, borderRadius: 'var(--radius-lg)', maxWidth: 400, width: '90%', border: '1px solid var(--border)', boxShadow: '0 12px 40px rgba(0,0,0,0.1)' }}>
+            <h3 style={{ fontSize: 20, fontWeight: 600, marginBottom: 12, color: 'var(--red)' }}>Logout</h3>
+            <p style={{ color: 'var(--text2)', marginBottom: 24, lineHeight: 1.5 }}>
+              Are you sure you want to log out from AG Enterprises?
+            </p>
+            <div style={{ display: 'flex', gap: 12 }}>
+              <Button 
+                variant="red" 
+                onClick={() => {
+                  setLogoutDialog(false);
+                  showToast('Logged out successfully', 'info');
+                  router.push('/login');
+                }} 
+                fullWidth
+              >
+                Yes, Logout
+              </Button>
+              <Button 
+                variant="ghost" 
+                onClick={() => setLogoutDialog(false)} 
+                fullWidth
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import {
   Field, Input, Select, Table, Pill,
   EmptyState, tdStyle, tdMonoStyle, Pagination
 } from '@/components/ui';
+import { DateRangeFilter, filterByDateRange } from '@/components/DateRangeFilter';
 
 interface Bill {
   productName: string;
@@ -23,6 +24,9 @@ export default function InScanPage() {
   const [scanInId, setScanInId] = useState('');
   const [scanInQty, setScanInQty] = useState('1');
   const [scanInBarcode, setScanInBarcode] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [sizeFilter, setSizeFilter] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
@@ -67,7 +71,16 @@ export default function InScanPage() {
     }
   };
 
-  const inScans = scanLog.filter(s => s.type === 'in');
+  const inScans = scanLog.filter(s => {
+    if (s.type !== 'in') return false;
+    if (!filterByDateRange(s.time, startDate, endDate)) return false;
+    if (sizeFilter && s.size) {
+      if (!s.size.toLowerCase().includes(sizeFilter.toLowerCase())) return false;
+    } else if (sizeFilter && !s.size) {
+      return false; // if filtering by size but this log has no size
+    }
+    return true;
+  });
   const totalPages = Math.ceil(inScans.length / itemsPerPage);
   const paginatedScans = inScans.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
@@ -126,7 +139,7 @@ export default function InScanPage() {
             <Field label="Product (Manual Select)">
               <Select value={scanInId} onChange={e => setScanInId(e.target.value)}>
                 <option value="">— select product —</option>
-                {products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                {products.map(p => <option key={p.id} value={p.id}>{p.size ? `${p.name} - ${p.size}` : p.name}</option>)}
               </Select>
             </Field>
             <Field label="Quantity to stock in">
@@ -140,16 +153,41 @@ export default function InScanPage() {
 
       {/* Scan log */}
       <Card>
-        <CardHead title="Scan Activity Log" />
+        <CardHead 
+          title="Scan Activity Log" 
+          right={
+            <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              <DateRangeFilter 
+                startDate={startDate} endDate={endDate} 
+                onStartDateChange={setStartDate} onEndDateChange={setEndDate} 
+              />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 12px', flex: '1 1 120px' }}>
+                <span style={{ color: 'var(--text3)' }}>⌕</span>
+                <input
+                  type="text"
+                  placeholder="Filter size…"
+                  value={sizeFilter}
+                  onChange={e => setSizeFilter(e.target.value)}
+                  style={{ background: 'none', border: 'none', outline: 'none', fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: 'var(--text)', width: '100%' }}
+                />
+              </div>
+            </div>
+          }
+        />
         <CardBody style={{ padding: 0, paddingTop: 4 }}>
           {scanLog.length === 0
             ? <EmptyState message="No scan activity yet" />
             : (
-              <Table headers={['Time', 'Product', 'Type', 'Qty', 'Customer']}>
+              <Table headers={['Date', 'Time', 'Product', 'Size', 'Vendor', 'Type', 'Qty', 'Customer']}>
                 {paginatedScans.map((s, i) => (
                   <tr key={i}>
-                    <td style={tdMonoStyle}>{s.time.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</td>
+                    <td style={tdMonoStyle}>{new Date(s.time).toLocaleDateString('en-IN')}</td>
+                    <td style={tdMonoStyle}>{new Date(s.time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</td>
                     <td style={{ ...tdStyle, fontWeight: 500 }}>{s.product}</td>
+                    <td style={tdStyle}>{s.size || '-'}</td>
+                    <td style={{ ...tdStyle, color: 'var(--text3)' }}>
+                      {products.find(p => p.name === s.product || p.id === s.product)?.vendor || '-'}
+                    </td>
                     <td style={tdStyle}><Pill variant={s.type === 'in' ? 'in' : 'outscan'}>{s.type === 'in' ? 'In-scan' : 'Out-scan'}</Pill></td>
                     <td style={tdMonoStyle}>{s.qty}</td>
                     <td style={tdStyle}>{s.customer}</td>

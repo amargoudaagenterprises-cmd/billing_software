@@ -9,6 +9,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     const { id } = await params;
     const updateData: any = {};
     if (body.name !== undefined) updateData.name = body.name;
+    if (body.size !== undefined) updateData.size = body.size;
     if (body.landingPrice !== undefined) updateData.landingPrice = body.landingPrice;
     if (body.customerPrice !== undefined) {
       updateData.customerPrice = body.customerPrice;
