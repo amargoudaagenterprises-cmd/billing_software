@@ -52,17 +52,17 @@ export default function InScanPage() {
     const id = scanInId;
     const qty = parseInt(scanInQty) || 1;
     if (!id) { showToast('Select a product', 'error'); return; }
-    
+
     const selectedProduct = products.find(p => p.id === id);
     if (selectedProduct && selectedProduct.inscans + qty > selectedProduct.qty) {
       showToast(`Cannot in-scan ${qty}. Max allowed is ${selectedProduct.qty} (Currently ${selectedProduct.inscans} in-scanned)`, 'error');
       return;
     }
-    
+
     try {
       await doInscan(id, qty);
       showToast(`In-scanned ${qty}× ${products.find(p => p.id === id)?.name.split(' ').slice(0, 3).join(' ')}…`, 'success');
-      
+
       setScanInId('');
       setScanInQty('1');
       setScanInBarcode('');
@@ -115,93 +115,94 @@ export default function InScanPage() {
         }
       `}</style>
       <div className="animate-fade-up">
-      <PageHeader title="In-Scan Center" subtitle="Stock-in products into the inventory" />
+        <PageHeader title="In-Scan Center" subtitle="Stock-in products into the inventory" />
 
-      <div className="two-col-grid" style={{ marginBottom: 20 }}>
-        {/* IN-SCAN */}
+        <div className="two-col-grid" style={{ marginBottom: 20 }}>
+          {/* IN-SCAN */}
+          <Card>
+            <CardHead title="▼ In-Scan — Stock In" />
+            <CardBody>
+              <Field label="Scan Barcode (Focus & Scan)">
+                <Input
+                  value={scanInBarcode}
+                  onChange={e => {
+                    const val = e.target.value;
+                    setScanInBarcode(val);
+                    if (val.trim().match(/^AG-[a-zA-Z0-9]{6}$/i)) {
+                      handleBarcodeScan('in', val.trim());
+                    }
+                  }}
+                  onKeyDown={e => { if (e.key === 'Enter') handleBarcodeScan('in', scanInBarcode); }}
+                  placeholder="e.g. AG-A1B2C3"
+                />
+              </Field>
+              <Field label="Product (Manual Select)">
+                <Select value={scanInId} onChange={e => setScanInId(e.target.value)}>
+                  <option value="">— select product —</option>
+                  {products.map(p => <option key={p.id} value={p.id}>{p.size ? `${p.name} - ${p.size}` : p.name}</option>)}
+                </Select>
+              </Field>
+              <Field label="Quantity to stock in">
+                <Input type="number" value={scanInQty} onChange={e => setScanInQty(e.target.value)} min={1} />
+              </Field>
+              <Button variant="green" fullWidth onClick={handleInscan}>▼ Confirm In-Scan</Button>
+            </CardBody>
+          </Card>
+
+        </div>
+
+        {/* Scan log */}
         <Card>
-          <CardHead title="▼ In-Scan — Stock In" />
-          <CardBody>
-            <Field label="Scan Barcode (Focus & Scan)">
-              <Input
-                value={scanInBarcode}
-                onChange={e => {
-                  const val = e.target.value;
-                  setScanInBarcode(val);
-                  if (val.trim().match(/^AG-[a-zA-Z0-9]{6}$/i)) {
-                    handleBarcodeScan('in', val.trim());
-                  }
-                }}
-                onKeyDown={e => { if (e.key === 'Enter') handleBarcodeScan('in', scanInBarcode); }}
-                placeholder="e.g. AG-A1B2C3"
-              />
-            </Field>
-            <Field label="Product (Manual Select)">
-              <Select value={scanInId} onChange={e => setScanInId(e.target.value)}>
-                <option value="">— select product —</option>
-                {products.map(p => <option key={p.id} value={p.id}>{p.size ? `${p.name} - ${p.size}` : p.name}</option>)}
-              </Select>
-            </Field>
-            <Field label="Quantity to stock in">
-              <Input type="number" value={scanInQty} onChange={e => setScanInQty(e.target.value)} min={1} />
-            </Field>
-            <Button variant="green" fullWidth onClick={handleInscan}>▼ Confirm In-Scan</Button>
+          <CardHead
+            title="Scan Activity Log"
+            right={
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                <DateRangeFilter
+                  startDate={startDate} endDate={endDate}
+                  onStartDateChange={setStartDate} onEndDateChange={setEndDate}
+                />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 12px', flex: '1 1 120px' }}>
+                  <span style={{ color: 'var(--text3)' }}>⌕</span>
+                  <input
+                    type="text"
+                    placeholder="Filter size…"
+                    value={sizeFilter}
+                    onChange={e => setSizeFilter(e.target.value)}
+                    style={{ background: 'none', border: 'none', outline: 'none', fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: 'var(--text)', width: '100%' }}
+                  />
+                </div>
+              </div>
+            }
+          />
+          <CardBody style={{ padding: 0, paddingTop: 4 }}>
+            {scanLog.length === 0
+              ? <EmptyState message="No scan activity yet" />
+              : (
+                <Table headers={['Date', 'Time', 'Product', 'Size', 'Vendor', 'Type', 'Qty', 'Customer']}>
+                  {paginatedScans.map((s, i) => (
+                    <tr key={i}>
+                      <td style={tdMonoStyle}>{new Date(s.time).toLocaleDateString('en-IN')}</td>
+                      <td style={tdMonoStyle}>{new Date(s.time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</td>
+                      <td style={{ ...tdStyle, fontWeight: 500 }}>{s.product}</td>
+                      <td style={tdStyle}>{s.size || '-'}</td>
+                      <td style={{ ...tdStyle, color: 'var(--text3)' }}>
+                        {products.find(p => p.name === s.product || p.id === s.product)?.vendor || '-'}
+                      </td>
+                      <td style={tdStyle}><Pill variant={s.type === 'in' ? 'in' : 'outscan'}>{s.type === 'in' ? 'In-scan' : 'Out-scan'}</Pill></td>
+                      <td style={tdMonoStyle}>{s.qty}</td>
+                      <td style={tdStyle}>{s.customer}</td>
+                    </tr>
+                    // dummy line 
+                  ))}
+                </Table>
+              )
+            }
+            {inScans.length > 0 && (
+              <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
+            )}
           </CardBody>
         </Card>
-
       </div>
-
-      {/* Scan log */}
-      <Card>
-        <CardHead 
-          title="Scan Activity Log" 
-          right={
-            <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-              <DateRangeFilter 
-                startDate={startDate} endDate={endDate} 
-                onStartDateChange={setStartDate} onEndDateChange={setEndDate} 
-              />
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 12px', flex: '1 1 120px' }}>
-                <span style={{ color: 'var(--text3)' }}>⌕</span>
-                <input
-                  type="text"
-                  placeholder="Filter size…"
-                  value={sizeFilter}
-                  onChange={e => setSizeFilter(e.target.value)}
-                  style={{ background: 'none', border: 'none', outline: 'none', fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: 'var(--text)', width: '100%' }}
-                />
-              </div>
-            </div>
-          }
-        />
-        <CardBody style={{ padding: 0, paddingTop: 4 }}>
-          {scanLog.length === 0
-            ? <EmptyState message="No scan activity yet" />
-            : (
-              <Table headers={['Date', 'Time', 'Product', 'Size', 'Vendor', 'Type', 'Qty', 'Customer']}>
-                {paginatedScans.map((s, i) => (
-                  <tr key={i}>
-                    <td style={tdMonoStyle}>{new Date(s.time).toLocaleDateString('en-IN')}</td>
-                    <td style={tdMonoStyle}>{new Date(s.time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</td>
-                    <td style={{ ...tdStyle, fontWeight: 500 }}>{s.product}</td>
-                    <td style={tdStyle}>{s.size || '-'}</td>
-                    <td style={{ ...tdStyle, color: 'var(--text3)' }}>
-                      {products.find(p => p.name === s.product || p.id === s.product)?.vendor || '-'}
-                    </td>
-                    <td style={tdStyle}><Pill variant={s.type === 'in' ? 'in' : 'outscan'}>{s.type === 'in' ? 'In-scan' : 'Out-scan'}</Pill></td>
-                    <td style={tdMonoStyle}>{s.qty}</td>
-                    <td style={tdStyle}>{s.customer}</td>
-                  </tr>
-                ))}
-              </Table>
-            )
-          }
-          {inScans.length > 0 && (
-            <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
-          )}
-        </CardBody>
-      </Card>
-    </div>
     </>
   );
 }
