@@ -89,6 +89,7 @@ export default function LoginPage() {
                 required
               />
               <button
+                suppressHydrationWarning
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
                 style={{

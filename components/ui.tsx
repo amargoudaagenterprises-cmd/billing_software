@@ -152,9 +152,16 @@ export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
 
 export function Select({ children, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select suppressHydrationWarning {...props} style={{ ...inputStyle, appearance: 'none', ...props.style }}>
-      {children}
-    </select>
+    <div style={{ position: 'relative' }}>
+      <select suppressHydrationWarning {...props} style={{ ...inputStyle, appearance: 'none', paddingRight: 36, ...props.style }}>
+        {children}
+      </select>
+      <div style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: 'var(--text3)' }}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </div>
+    </div>
   );
 }
 

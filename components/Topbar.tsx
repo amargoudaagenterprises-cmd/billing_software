@@ -58,6 +58,7 @@ export default function Topbar() {
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <button
+            suppressHydrationWarning
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
             style={{
               background: 'none', border: 'none', color: 'var(--text)',

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, Suspense } from 'react';
+import { createPortal } from 'react-dom';
 import { useSearchParams } from 'next/navigation';
 import { useStore } from '@/context/StoreContext';
 import { Product } from '@/types';
@@ -275,70 +276,74 @@ function ProductsContent() {
         </CardBody>
       </Card>
 
-      {barcodeProduct && (
+      {barcodeProduct && typeof document !== 'undefined' && createPortal(
         <BarcodeModal
           product={barcodeProduct}
           onClose={() => setBarcodeProduct(null)}
           onPrint={() => showToast('Barcode sent to printer', 'info')}
-        />
+        />,
+        document.body
       )}
 
-      {editingProduct && (
+      {editingProduct && typeof document !== 'undefined' && createPortal(
         <div
           onClick={e => { if (e.target === e.currentTarget) setEditingProduct(null); }}
           style={{
             position: 'fixed', inset: 0,
-            background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(6px)',
-            zIndex: 999, display: 'flex', alignItems: 'center', justifyContent: 'center',
+            background: 'var(--glass)', backdropFilter: 'blur(6px)',
+            zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}
         >
           <div className="animate-fade-up" style={{
             background: 'var(--bg2)', border: '1px solid var(--border2)',
-            borderRadius: 20, padding: 32, width: '90%', maxWidth: 400,
+            borderRadius: 20, padding: 32, width: '90%', maxWidth: 700,
             maxHeight: '90vh', overflowY: 'auto',
             boxShadow: '0 24px 64px rgba(0,0,0,0.6)',
           }}>
             <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 26, letterSpacing: 1, marginBottom: 20, color: 'var(--gold-light)' }}>
               Edit Product
             </div>
-            <Field label="Product Name">
-              <Input value={editName} onChange={e => setEditName(e.target.value)} />
-            </Field>
-            <Field label="Size">
-              <Input type="text" value={editSize} onChange={e => setEditSize(e.target.value)} />
-            </Field>
-            <Field label="Landing Price (₹)">
-              <Input type="number" value={editLandingPrice} onChange={e => setEditLandingPrice(e.target.value)} />
-            </Field>
-            <Field label="Customer Price (₹)">
-              <Input type="number" value={editCustomerPrice} onChange={e => setEditCustomerPrice(e.target.value)} />
-            </Field>
-            <Field label="PP Price (₹)">
-              <Input type="number" value={editPpPrice} onChange={e => setEditPpPrice(e.target.value)} />
-            </Field>
-            <Field label="MRP Price (₹)">
-              <Input type="number" value={editMrpPrice} onChange={e => setEditMrpPrice(e.target.value)} />
-            </Field>
-            <Field label="Quantity">
-              <Input type="number" value={editQty} onChange={e => setEditQty(e.target.value)} />
-            </Field>
-            <Field label="Vendor">
-              <Select value={editVendor} onChange={e => setEditVendor(e.target.value)}>
-                <option value="">-- No Vendor --</option>
-                {vendors.map(v => (
-                  <option key={v.id} value={v.name}>{v.name}</option>
-                ))}
-              </Select>
-            </Field>
-            <div style={{ display: 'flex', gap: 10, marginTop: 24 }}>
-              <Button variant="gold" fullWidth onClick={handleSaveEdit}>Save Changes</Button>
-              <Button variant="ghost" fullWidth onClick={() => setEditingProduct(null)}>Cancel</Button>
+            <div className="product-form-grid">
+              <Field label="Product Name">
+                <Input value={editName} onChange={e => setEditName(e.target.value)} />
+              </Field>
+              <Field label="Size">
+                <Input type="text" value={editSize} onChange={e => setEditSize(e.target.value)} />
+              </Field>
+              <Field label="Landing Price (₹)">
+                <Input type="number" value={editLandingPrice} onChange={e => setEditLandingPrice(e.target.value)} />
+              </Field>
+              <Field label="Customer Price (₹)">
+                <Input type="number" value={editCustomerPrice} onChange={e => setEditCustomerPrice(e.target.value)} />
+              </Field>
+              <Field label="PP Price (₹)">
+                <Input type="number" value={editPpPrice} onChange={e => setEditPpPrice(e.target.value)} />
+              </Field>
+              <Field label="MRP Price (₹)">
+                <Input type="number" value={editMrpPrice} onChange={e => setEditMrpPrice(e.target.value)} />
+              </Field>
+              <Field label="Quantity">
+                <Input type="number" value={editQty} onChange={e => setEditQty(e.target.value)} />
+              </Field>
+              <Field label="Vendor">
+                <Select value={editVendor} onChange={e => setEditVendor(e.target.value)}>
+                  <option value="">-- No Vendor --</option>
+                  {vendors.map(v => (
+                    <option key={v.id} value={v.name}>{v.name}</option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+            <div style={{ display: 'flex', gap: 10, marginTop: 24, justifyContent: 'flex-end' }}>
+              <Button variant="ghost" onClick={() => setEditingProduct(null)}>Cancel</Button>
+              <Button variant="gold" onClick={handleSaveEdit}>Save Changes</Button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
-      {deleteConfirm && (
-        <div style={{ position: 'fixed', inset: 0, background: 'var(--glass)', backdropFilter: 'blur(4px)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      {deleteConfirm && typeof document !== 'undefined' && createPortal(
+        <div style={{ position: 'fixed', inset: 0, background: 'var(--glass)', backdropFilter: 'blur(4px)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <div className="animate-fade-up" style={{ background: 'var(--bg2)', padding: 32, borderRadius: 'var(--radius-lg)', maxWidth: 400, width: '90%', border: '1px solid var(--border)', boxShadow: '0 12px 40px rgba(0,0,0,0.1)' }}>
             <h3 style={{ fontSize: 20, fontWeight: 600, marginBottom: 12, color: 'var(--red)' }}>Delete Product</h3>
             <p style={{ color: 'var(--text2)', marginBottom: 24, lineHeight: 1.5 }}>
@@ -365,7 +370,8 @@ function ProductsContent() {
               </Button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

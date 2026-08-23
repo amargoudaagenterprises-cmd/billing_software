@@ -42,16 +42,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<{ name: string; email: string } | null>(null);
 
   useEffect(() => {
-    async function fetchData() {
+    async function fetchUser() {
       try {
-        const [prodRes, scanRes, vendRes, userRes] = await Promise.all([
-          fetch('/api/products'),
-          fetch('/api/scan'),
-          fetch('/api/vendors'),
-          fetch('/api/auth/me')
-        ]);
-        if (prodRes.ok) setProducts(await prodRes.json());
-        if (vendRes.ok) setVendors(await vendRes.json());
+        const userRes = await fetch('/api/auth/me');
         if (userRes.ok) {
           setUser(await userRes.json());
         } else {
@@ -61,7 +54,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             window.location.href = '/login';
           }
         }
-        
+      } catch (e) {
+        console.error('Failed to fetch user', e);
+      }
+    }
+
+    async function fetchAppData() {
+      try {
+        const [prodRes, scanRes, vendRes] = await Promise.all([
+          fetch('/api/products'),
+          fetch('/api/scan'),
+          fetch('/api/vendors')
+        ]);
+        if (prodRes.ok) setProducts(await prodRes.json());
+        if (vendRes.ok) setVendors(await vendRes.json());
         if (scanRes.ok) {
           const logs = await scanRes.json();
           setScanLog(logs.map((l: any) => ({ ...l, time: new Date(l.time) })));
@@ -72,7 +78,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setIsLoading(false);
       }
     }
-    fetchData();
+
+    fetchUser();
+    fetchAppData();
   }, []);
 
   const showToast = useCallback((message: string, type: ToastType = 'success') => {
