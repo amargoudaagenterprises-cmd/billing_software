@@ -54,7 +54,7 @@ export default function Sidebar() {
         </div>
 
         {/* Nav */}
-        <nav style={{ padding: '16px 12px', flex: 1 }}>
+        <nav style={{ padding: '16px 12px', flex: 1, overflowY: 'auto' }}>
           <div style={{ fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--text3)', padding: '8px 12px', marginBottom: 4 }}>
             Management
           </div>

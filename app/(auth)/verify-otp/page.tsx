@@ -1,13 +1,15 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useRef, useEffect, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useStore } from '@/context/StoreContext';
 import { Card, CardBody, Button } from '@/components/ui';
 import Link from 'next/link';
 
-export default function VerifyOTPPage() {
+function VerifyOTPContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const email = searchParams.get('email') || '';
   const { showToast } = useStore();
   const [otp, setOtp] = useState<string[]>(Array(6).fill(''));
   const [loading, setLoading] = useState(false);
@@ -49,27 +51,56 @@ export default function VerifyOTPPage() {
     inputRefs.current[5]?.focus();
   };
 
-  const handleVerify = (e: React.FormEvent) => {
+  const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!email) {
+      showToast('No email address provided', 'error');
+      return;
+    }
     const code = otp.join('');
     if (code.length < 6) {
       showToast('Please enter the full 6-digit code', 'error');
       return;
     }
     setLoading(true);
-    setTimeout(() => {
-      if (code === '123456') {
+    
+    try {
+      const res = await fetch('/api/auth/verify-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, otp: code })
+      });
+      const data = await res.json();
+      
+      if (res.ok) {
         showToast('OTP verified successfully!', 'success');
-        router.push('/reset-password');
+        router.push(`/reset-password?email=${encodeURIComponent(email)}&token=${encodeURIComponent(data.resetToken)}`);
       } else {
-        showToast('Invalid OTP code. Try "123456"', 'error');
+        showToast(data.error || 'Invalid OTP code.', 'error');
         setLoading(false);
       }
-    }, 800);
+    } catch (err) {
+      showToast('An error occurred. Please try again.', 'error');
+      setLoading(false);
+    }
   };
 
-  const handleResend = () => {
-    showToast('A new OTP has been sent to admin@AG.in', 'success');
+  const handleResend = async () => {
+    if (!email) return;
+    try {
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      if (res.ok) {
+        showToast('A new OTP has been sent to your email', 'success');
+      } else {
+        showToast('Failed to resend OTP', 'error');
+      }
+    } catch (err) {
+      showToast('An error occurred', 'error');
+    }
   };
 
   return (
@@ -90,7 +121,7 @@ export default function VerifyOTPPage() {
             Verify Identity
           </div>
           <div style={{ fontSize: 13, color: 'var(--text2)', lineHeight: 1.4 }}>
-            We sent a verification code to <span style={{ fontWeight: 500, color: 'var(--text)' }}>admin@AG.in</span>.
+            We sent a verification code to <span style={{ fontWeight: 500, color: 'var(--text)' }}>{email || 'your email'}</span>.
           </div>
         </div>
 
@@ -129,9 +160,7 @@ export default function VerifyOTPPage() {
             ))}
           </div>
 
-          <div style={{ fontSize: 11, color: 'var(--text3)', textAlign: 'center', marginBottom: 16 }}>
-            Mock Verification Code: <span style={{ fontFamily: "'DM Mono', monospace", fontWeight: 500, color: 'var(--gold)' }}>123456</span>
-          </div>
+
 
           <Button
             type="submit"
@@ -161,5 +190,13 @@ export default function VerifyOTPPage() {
         </form>
       </CardBody>
     </Card>
+  );
+}
+
+export default function VerifyOTPPage() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <VerifyOTPContent />
+    </Suspense>
   );
 }

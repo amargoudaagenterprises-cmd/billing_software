@@ -22,8 +22,8 @@ async function seed() {
   await mongoose.connect(uri);
   console.log('Connected to MongoDB');
 
-  const email = 'admin@ag.com';
-  const password = 'admin1122';
+  const email = 'amargoudaagenterprises@gmail.com';
+  const password = 'admin@123';
 
   // Remove other credentials
   await User.deleteMany({});

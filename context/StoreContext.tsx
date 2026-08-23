@@ -26,6 +26,8 @@ interface StoreContextValue {
   setIsSidebarOpen: (open: boolean) => void;
   setProductLocally: (product: Product) => void;
   addScanLogLocally: (log: ScanLogEntry) => void;
+  user: { name: string; email: string } | null;
+  setUser: (user: { name: string; email: string } | null) => void;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
@@ -37,17 +39,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [toast, setToast] = useState<ToastState>({ message: '', type: 'success', visible: false });
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [user, setUser] = useState<{ name: string; email: string } | null>(null);
 
   useEffect(() => {
     async function fetchData() {
       try {
-        const [prodRes, scanRes, vendRes] = await Promise.all([
+        const [prodRes, scanRes, vendRes, userRes] = await Promise.all([
           fetch('/api/products'),
           fetch('/api/scan'),
-          fetch('/api/vendors')
+          fetch('/api/vendors'),
+          fetch('/api/auth/me')
         ]);
         if (prodRes.ok) setProducts(await prodRes.json());
         if (vendRes.ok) setVendors(await vendRes.json());
+        if (userRes.ok) setUser(await userRes.json());
         if (scanRes.ok) {
           const logs = await scanRes.json();
           setScanLog(logs.map((l: any) => ({ ...l, time: new Date(l.time) })));
@@ -228,6 +233,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       isSidebarOpen, setIsSidebarOpen,
       setProductLocally,
       addScanLogLocally,
+      user, setUser,
     }}>
       {children}
     </StoreContext.Provider>

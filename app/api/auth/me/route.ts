@@ -38,23 +38,29 @@ export async function PUT(req: NextRequest) {
     const userId = getUserIdFromReq(req);
     if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { currentPassword, newPassword } = await req.json();
-    if (!currentPassword || !newPassword) {
-      return NextResponse.json({ error: 'Missing password fields' }, { status: 400 });
+    const { name, currentPassword, newPassword } = await req.json();
+    
+    if (!name && !currentPassword) {
+      return NextResponse.json({ error: 'Nothing to update' }, { status: 400 });
     }
 
     const user = await User.findById(userId);
     if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 });
 
-    const isMatch = await bcrypt.compare(currentPassword, user.passwordHash);
-    if (!isMatch) return NextResponse.json({ error: 'Incorrect current password' }, { status: 401 });
+    if (name) {
+      user.name = name;
+    }
 
-    const salt = await bcrypt.genSalt(10);
-    user.passwordHash = await bcrypt.hash(newPassword, salt);
+    if (currentPassword && newPassword) {
+      const isMatch = await bcrypt.compare(currentPassword, user.passwordHash);
+      if (!isMatch) return NextResponse.json({ error: 'Incorrect current password' }, { status: 401 });
+      const salt = await bcrypt.genSalt(10);
+      user.passwordHash = await bcrypt.hash(newPassword, salt);
+    }
+    
     await user.save();
-
-    return NextResponse.json({ success: true, message: 'Password updated successfully' });
+    return NextResponse.json({ success: true, message: 'Profile updated successfully', user: { name: user.name, email: user.email } });
   } catch (error) {
-    return NextResponse.json({ error: 'Failed to update password' }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to update profile' }, { status: 500 });
   }
 }

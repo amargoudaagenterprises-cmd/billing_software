@@ -1,20 +1,28 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useStore } from '@/context/StoreContext';
 import { Card, CardBody, Button, Field, Input } from '@/components/ui';
 import Link from 'next/link';
 
-export default function ResetPasswordPage() {
+function ResetPasswordContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const email = searchParams.get('email') || '';
+  const resetToken = searchParams.get('token') || '';
   const { showToast } = useStore();
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!email || !resetToken) {
+      showToast('Invalid reset link', 'error');
+      return;
+    }
 
     if (password.length < 6) {
       showToast('Password must be at least 6 characters long', 'error');
@@ -27,10 +35,26 @@ export default function ResetPasswordPage() {
     }
 
     setLoading(true);
-    setTimeout(() => {
-      showToast('Password reset successfully! Please sign in with your new password.', 'success');
-      router.push('/login');
-    }, 1000);
+    
+    try {
+      const res = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, resetToken, newPassword: password })
+      });
+      const data = await res.json();
+      
+      if (res.ok) {
+        showToast('Password reset successfully! Please sign in with your new password.', 'success');
+        router.push('/login');
+      } else {
+        showToast(data.error || 'Failed to reset password', 'error');
+        setLoading(false);
+      }
+    } catch (err) {
+      showToast('An error occurred. Please try again.', 'error');
+      setLoading(false);
+    }
   };
 
   return (
@@ -96,5 +120,13 @@ export default function ResetPasswordPage() {
         </form>
       </CardBody>
     </Card>
+  );
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <ResetPasswordContent />
+    </Suspense>
   );
 }

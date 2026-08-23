@@ -6,30 +6,49 @@ import { PageHeader, Card, CardHead, CardBody, Button, Field, Input } from '@/co
 import { Eye, EyeOff } from 'lucide-react';
 
 export default function AdminPage() {
-  const { showToast } = useStore();
+  const { showToast, user, setUser } = useStore();
   
-  const [user, setUser] = useState<{ name: string; email: string } | null>(null);
+  const [name, setName] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
 
   useEffect(() => {
-    fetch('/api/auth/me')
-      .then(res => res.json())
-      .then(data => {
-        if (data && data.email) {
-          setUser(data);
-        } else {
-          window.location.href = '/login';
-        }
-      })
-      .catch(err => {
-        console.error('Failed to fetch user', err);
-        window.location.href = '/login';
+    if (user) {
+      setName(user.name);
+    }
+  }, [user]);
+
+  const handleUpdateProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) {
+      showToast('Name cannot be empty', 'error');
+      return;
+    }
+    
+    setIsUpdatingProfile(true);
+    try {
+      const res = await fetch('/api/auth/me', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name })
       });
-  }, []);
+      const data = await res.json();
+      if (res.ok) {
+        showToast('Profile updated successfully', 'success');
+        setUser(data.user);
+      } else {
+        showToast(data.error || 'Failed to update profile', 'error');
+      }
+    } catch (err) {
+      showToast('An error occurred', 'error');
+    } finally {
+      setIsUpdatingProfile(false);
+    }
+  };
 
   const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,12 +100,23 @@ export default function AdminPage() {
           <CardHead title="Personal Information" />
           <CardBody>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div>
-                <div style={{ fontSize: 11, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 4 }}>Name</div>
-                <div style={{ fontSize: 16, fontWeight: 500 }}>{user.name}</div>
-              </div>
-              <div>
-                <div style={{ fontSize: 11, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 4 }}>Email</div>
+              <form onSubmit={handleUpdateProfile} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <Field label="Name">
+                  <Input 
+                    value={name}
+                    onChange={e => setName(e.target.value)}
+                    placeholder="Enter your name"
+                  />
+                </Field>
+                <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+                  <Button type="submit" variant="gold" disabled={isUpdatingProfile || !user || name === user.name}>
+                    {isUpdatingProfile ? 'Saving...' : 'Save Profile'}
+                  </Button>
+                </div>
+              </form>
+              
+              <div style={{ marginTop: 8 }}>
+                <div style={{ fontSize: 11, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 4 }}>Email (Cannot be changed)</div>
                 <div style={{ fontSize: 16, fontWeight: 500 }}>{user.email}</div>
               </div>
             </div>

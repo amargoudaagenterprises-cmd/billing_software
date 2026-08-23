@@ -9,8 +9,8 @@ import Link from 'next/link';
 export default function LoginPage() {
   const router = useRouter();
   const { showToast } = useStore();
-  const [email, setEmail] = useState('admin@ag.com');
-  const [password, setPassword] = useState('admin1122');
+  const [email, setEmail] = useState('amargoudaagenterprises@gmail.com');
+  const [password, setPassword] = useState('admin@123');
   const [loading, setLoading] = useState(false);
 
   const [showPassword, setShowPassword] = useState(false);
@@ -125,7 +125,7 @@ export default function LoginPage() {
           </Field>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 20 }}>
-            <Link href="/verify-otp" style={{ fontSize: 12.5, color: 'var(--gold)', textDecoration: 'none', fontWeight: 500 }}>
+            <Link href="/forgot-password" style={{ fontSize: 12.5, color: 'var(--gold)', textDecoration: 'none', fontWeight: 500 }}>
               Forgot password?
             </Link>
           </div>
