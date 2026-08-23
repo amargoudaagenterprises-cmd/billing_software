@@ -9,8 +9,8 @@ import Link from 'next/link';
 export default function LoginPage() {
   const router = useRouter();
   const { showToast } = useStore();
-  const [email, setEmail] = useState('amargoudaagenterprises@gmail.com');
-  const [password, setPassword] = useState('admin@123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
   const [showPassword, setShowPassword] = useState(false);
