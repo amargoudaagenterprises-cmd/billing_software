@@ -1,12 +1,16 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Order from '@/models/Order';
 import Product from '@/models/Product';
 import ScanLog from '@/models/ScanLog';
 import MonthlyPurchase from '@/models/MonthlyPurchase';
+import { requireAuth } from '@/lib/auth';
 
-export async function PUT(req: Request, { params }: any) {
+export async function PUT(req: NextRequest, { params }: any) {
   try {
+    const auth = await requireAuth(req, ['Admin', 'Operator']);
+    if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
     await dbConnect();
     const { id } = await params;
     const { status } = await req.json();
@@ -30,8 +34,11 @@ export async function PUT(req: Request, { params }: any) {
   }
 }
 
-export async function DELETE(req: Request, { params }: any) {
+export async function DELETE(req: NextRequest, { params }: any) {
   try {
+    const auth = await requireAuth(req, ['Admin']);
+    if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
     await dbConnect();
     const { id } = await params;
 

@@ -1,10 +1,14 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Product from '@/models/Product';
 import ScanLog from '@/models/ScanLog';
+import { requireAuth } from '@/lib/auth';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const auth = await requireAuth(req);
+    if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
     await dbConnect();
     const logs = await ScanLog.find({}).sort({ time: -1 }).limit(100).lean();
     return NextResponse.json(logs);
@@ -13,8 +17,11 @@ export async function GET() {
   }
 }
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuth(req);
+    if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
     await dbConnect();
     const { productId, type, qty, customer } = await req.json();
     

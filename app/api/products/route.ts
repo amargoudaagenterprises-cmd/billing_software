@@ -1,9 +1,13 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Product from '@/models/Product';
+import { requireAuth } from '@/lib/auth';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const auth = await requireAuth(req);
+    if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
     await dbConnect();
     const products = await Product.find({}).sort({ createdAt: -1 }).lean();
     const mapped = products.map((p: any) => ({ ...p, id: p._id.toString() }));
@@ -14,8 +18,11 @@ export async function GET() {
   }
 }
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuth(req);
+    if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
     await dbConnect();
     const body = await req.json();
     const product = await Product.create({

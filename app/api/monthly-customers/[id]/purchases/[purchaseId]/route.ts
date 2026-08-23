@@ -1,12 +1,16 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import MonthlyPurchase from '@/models/MonthlyPurchase';
 import MonthlyCustomer from '@/models/MonthlyCustomer';
 import Product from '@/models/Product';
 import ScanLog from '@/models/ScanLog';
+import { requireAuth } from '@/lib/auth';
 
-export async function DELETE(req: Request, { params }: any) {
+export async function DELETE(req: NextRequest, { params }: any) {
   try {
+    const auth = await requireAuth(req, ['Admin']);
+    if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
     await dbConnect();
     const { id, purchaseId } = await params;
 

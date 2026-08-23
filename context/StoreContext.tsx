@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback, ReactNode, useEffect } from 'react';
+import React, { createContext, useContext, useState, useCallback, ReactNode, useEffect, useRef } from 'react';
 import { Product, ScanLogEntry, ToastState, ToastType, Vendor } from '@/types';
 
 const LOW_THRESH = 5;
@@ -40,6 +40,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<ToastState>({ message: '', type: 'success', visible: false });
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [user, setUser] = useState<{ name: string; email: string } | null>(null);
+  const hasFetchedData = useRef(false);
 
   useEffect(() => {
     // Read from cache immediately on mount (client-side only) to avoid SSR hydration mismatch
@@ -69,7 +70,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
     }
 
+    fetchUser();
+  }, []);
+
+  useEffect(() => {
     async function fetchAppData() {
+      setIsLoading(true);
       try {
         const [prodRes, scanRes, vendRes] = await Promise.all([
           fetch('/api/products'),
@@ -89,9 +95,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    fetchUser();
-    fetchAppData();
-  }, []);
+    if (user && !hasFetchedData.current) {
+      hasFetchedData.current = true;
+      fetchAppData();
+    } else if (!user) {
+      hasFetchedData.current = false;
+      setProducts([]);
+      setVendors([]);
+      setScanLog([]);
+    }
+  }, [user]);
 
   const showToast = useCallback((message: string, type: ToastType = 'success') => {
     const id = Date.now();

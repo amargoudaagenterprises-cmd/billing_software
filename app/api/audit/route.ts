@@ -1,10 +1,14 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import AuditLog from '@/models/AuditLog';
 import Product from '@/models/Product';
+import { requireAuth } from '@/lib/auth';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const auth = await requireAuth(req, ['Admin', 'Operator']);
+    if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
     await dbConnect();
     // Return all audit logs, newest first
     const audits = await AuditLog.find().sort({ date: -1 });
@@ -14,8 +18,11 @@ export async function GET() {
   }
 }
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuth(req, ['Admin', 'Operator']);
+    if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
     await dbConnect();
     const body = await req.json();
     const { totalSKUs, totalRemaining, totalSold, lowStockCount, discrepancies, date } = body;

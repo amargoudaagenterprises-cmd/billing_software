@@ -1,27 +1,34 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Order from '@/models/Order';
 import Product from '@/models/Product';
+import { requireAuth } from '@/lib/auth';
 
 import MonthlyPurchase from '@/models/MonthlyPurchase';
 import MonthlyCustomer from '@/models/MonthlyCustomer';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const auth = await requireAuth(req, ['Admin', 'Operator']);
+    if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
     await dbConnect();
-    
-    // Get regular orders (excluding the consolidated monthly bundles)
-    const rawOrders = await Order.find({ priceType: { $ne: 'monthlyBundle' } }).sort({ time: -1 }).limit(100).lean();
     
     // Ensure MonthlyCustomer is registered so populate works
     require('@/models/MonthlyCustomer');
 
-    // Get paid monthly purchases, populate customer details
-    const rawPurchases = await MonthlyPurchase.find({ status: 'Paid' })
-      .populate('customerId', 'name mobile')
-      .sort({ createdAt: -1 })
-      .limit(100)
-      .lean();
+    // Fetch regular orders and monthly purchases concurrently
+    const [rawOrders, rawPurchases] = await Promise.all([
+      Order.find({ priceType: { $ne: 'monthlyBundle' } })
+        .sort({ time: -1 })
+        .limit(100)
+        .lean(),
+      MonthlyPurchase.find({ status: 'Paid' })
+        .populate('customerId', 'name mobile')
+        .sort({ createdAt: -1 })
+        .limit(100)
+        .lean()
+    ]);
 
     // Map monthly purchases to look like orders for the frontend
     const mappedPurchases = rawPurchases.map((p: any) => ({
@@ -54,8 +61,11 @@ export async function GET() {
   }
 }
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuth(req, ['Admin', 'Operator']);
+    if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
     await dbConnect();
     const { productId, customerName, customerMobile, productName, size, qty, price, totalAmount, taxAmount, priceType, status, items } = await req.json();
     

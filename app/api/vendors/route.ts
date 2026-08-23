@@ -1,8 +1,12 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Vendor from '@/models/Vendor';
+import { requireAuth } from '@/lib/auth';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireAuth(req);
+  if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
   await dbConnect();
   try {
     const vendors = await Vendor.find({}).sort({ name: 1 });
@@ -18,7 +22,10 @@ export async function GET() {
   }
 }
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
+  const auth = await requireAuth(req);
+  if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
   await dbConnect();
   try {
     const { name } = await req.json();

@@ -1,10 +1,14 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Order from '@/models/Order';
 import MonthlyPurchase from '@/models/MonthlyPurchase';
+import { requireAuth } from '@/lib/auth';
 
-export async function GET(req: Request) {
+export async function GET(req: NextRequest) {
   try {
+    const auth = await requireAuth(req, ['Admin', 'Operator']);
+    if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
     await dbConnect();
 
     const { searchParams } = new URL(req.url);
@@ -31,7 +35,10 @@ export async function GET(req: Request) {
       purchaseQuery.createdAt = purchaseDateFilter;
     }
     
-    const orders = await Order.find(orderQuery).lean();
+    const [orders, purchases] = await Promise.all([
+      Order.find(orderQuery).lean(),
+      MonthlyPurchase.find(purchaseQuery).lean()
+    ]);
     
     const totals: Record<string, number> = {
       customerPrice: 0,
@@ -40,9 +47,9 @@ export async function GET(req: Request) {
       mrpPrice: 0
     };
 
-    orders.forEach(order => {
+    orders.forEach((order: any) => {
       if (order.priceType === 'multiple' && order.items && order.items.length > 0) {
-        order.items.forEach(item => {
+        order.items.forEach((item: any) => {
           if (item.priceType && totals[item.priceType] !== undefined) {
             // Distribute order tax proportionally based on item's share of the subtotal
             const itemShareRatio = (order.price && order.price > 0) ? (item.total / order.price) : 0;
@@ -55,8 +62,7 @@ export async function GET(req: Request) {
       }
     });
 
-    const purchases = await MonthlyPurchase.find(purchaseQuery).lean();
-    purchases.forEach(p => {
+    purchases.forEach((p: any) => {
       if (p.priceType && totals[p.priceType] !== undefined) {
         totals[p.priceType] += p.total + (p.taxAmount || 0);
       }

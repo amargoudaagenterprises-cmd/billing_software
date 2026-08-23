@@ -23,7 +23,7 @@ export default function Topbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [logoutDialog, setLogoutDialog] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const { isSidebarOpen, setIsSidebarOpen, showToast, user } = useStore();
+  const { isSidebarOpen, setIsSidebarOpen, showToast, user, setUser } = useStore();
 
   const [isVisible, setIsVisible] = useState(true);
   const lastScrollY = useRef(0);
@@ -168,6 +168,7 @@ export default function Topbar() {
                   setLogoutDialog(false);
                   document.cookie = 'token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
                   localStorage.removeItem('user_cache');
+                  setUser(null);
                   showToast('Logged out successfully', 'info');
                   router.push('/login');
                 }}

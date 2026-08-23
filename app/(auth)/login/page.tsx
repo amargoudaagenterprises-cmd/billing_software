@@ -8,7 +8,7 @@ import Link from 'next/link';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { showToast } = useStore();
+  const { showToast, setUser } = useStore();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -32,6 +32,7 @@ export default function LoginPage() {
       if (res.ok) {
         document.cookie = `token=${data.token}; path=/; max-age=604800; samesite=strict`;
         if (data.user) {
+          setUser(data.user);
           localStorage.setItem('user_cache', JSON.stringify(data.user));
         }
         showToast('Login successful! Welcome back.', 'success');

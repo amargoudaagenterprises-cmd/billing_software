@@ -1,10 +1,14 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import MonthlyCustomer from '@/models/MonthlyCustomer';
 import MonthlyPurchase from '@/models/MonthlyPurchase';
+import { requireAuth } from '@/lib/auth';
 
-export async function GET(req: Request, { params }: any) {
+export async function GET(req: NextRequest, { params }: any) {
   try {
+    const auth = await requireAuth(req, ['Admin', 'Operator']);
+    if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
     await dbConnect();
     const { id } = await params;
     const customer = await MonthlyCustomer.findById(id).lean();

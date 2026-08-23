@@ -1,11 +1,15 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import MonthlyCustomer from '@/models/MonthlyCustomer';
 import MonthlyPurchase from '@/models/MonthlyPurchase';
 import Order from '@/models/Order';
+import { requireAuth } from '@/lib/auth';
 
-export async function POST(req: Request, { params }: any) {
+export async function POST(req: NextRequest, { params }: any) {
   try {
+    const auth = await requireAuth(req, ['Admin', 'Operator']);
+    if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
     await dbConnect();
     let applyTax = false;
     try {
