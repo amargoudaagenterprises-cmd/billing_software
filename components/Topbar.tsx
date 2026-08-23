@@ -165,6 +165,7 @@ export default function Topbar() {
                 variant="red"
                 onClick={() => {
                   setLogoutDialog(false);
+                  document.cookie = 'token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
                   showToast('Logged out successfully', 'info');
                   router.push('/login');
                 }}

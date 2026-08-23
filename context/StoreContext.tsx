@@ -52,7 +52,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         ]);
         if (prodRes.ok) setProducts(await prodRes.json());
         if (vendRes.ok) setVendors(await vendRes.json());
-        if (userRes.ok) setUser(await userRes.json());
+        if (userRes.ok) {
+          setUser(await userRes.json());
+        } else {
+          // If unauthorized and not already on an auth page, redirect to login
+          const path = window.location.pathname;
+          if (!path.startsWith('/login') && !path.startsWith('/forgot-password') && !path.startsWith('/verify-otp') && !path.startsWith('/reset-password')) {
+            window.location.href = '/login';
+          }
+        }
+        
         if (scanRes.ok) {
           const logs = await scanRes.json();
           setScanLog(logs.map((l: any) => ({ ...l, time: new Date(l.time) })));
