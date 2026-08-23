@@ -42,11 +42,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<{ name: string; email: string } | null>(null);
 
   useEffect(() => {
+    // Read from cache immediately on mount (client-side only) to avoid SSR hydration mismatch
+    try {
+      const cached = localStorage.getItem('user_cache');
+      if (cached) {
+        setUser(JSON.parse(cached));
+      }
+    } catch (e) {}
+
     async function fetchUser() {
       try {
         const userRes = await fetch('/api/auth/me');
         if (userRes.ok) {
-          setUser(await userRes.json());
+          const fetchedUser = await userRes.json();
+          setUser(fetchedUser);
+          localStorage.setItem('user_cache', JSON.stringify(fetchedUser));
         } else {
           // If unauthorized and not already on an auth page, redirect to login
           const path = window.location.pathname;

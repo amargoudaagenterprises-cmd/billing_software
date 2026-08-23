@@ -19,7 +19,7 @@ export async function POST(req: Request) {
     if (!isMatch) return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     
     const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: '7d' });
-    return NextResponse.json({ success: true, token });
+    return NextResponse.json({ success: true, token, user: { name: user.name, email: user.email } });
   } catch (error) {
     return NextResponse.json({ error: 'Login failed' }, { status: 500 });
   }

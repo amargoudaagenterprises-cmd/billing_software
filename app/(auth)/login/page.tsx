@@ -31,6 +31,9 @@ export default function LoginPage() {
       const data = await res.json();
       if (res.ok) {
         document.cookie = `token=${data.token}; path=/; max-age=604800; samesite=strict`;
+        if (data.user) {
+          localStorage.setItem('user_cache', JSON.stringify(data.user));
+        }
         showToast('Login successful! Welcome back.', 'success');
         router.push('/');
       } else {
