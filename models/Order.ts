@@ -4,6 +4,7 @@ export interface IOrder extends Document {
   productId?: mongoose.Types.ObjectId;
   customerName: string;
   customerMobile: string;
+  customerGst?: string;
   productName: string;
   size?: string;
   qty: number;
@@ -12,6 +13,8 @@ export interface IOrder extends Document {
   taxAmount?: number;
   priceType?: string;
   status: string;
+  isFromQuotation?: boolean;
+  quotationId?: mongoose.Types.ObjectId;
   time: Date;
   items?: Array<{
     productId?: string | mongoose.Types.ObjectId;
@@ -28,6 +31,7 @@ const OrderSchema: Schema = new Schema({
   productId: { type: Schema.Types.ObjectId, ref: 'Product', required: false },
   customerName: { type: String, required: true },
   customerMobile: { type: String, required: false },
+  customerGst: { type: String, required: false },
   productName: { type: String, required: true },
   size: { type: String, required: false, default: '' },
   qty: { type: Number, required: true },
@@ -36,6 +40,8 @@ const OrderSchema: Schema = new Schema({
   taxAmount: { type: Number, required: false, default: 0 },
   priceType: { type: String, required: false },
   status: { type: String, required: true, default: 'Paid' },
+  isFromQuotation: { type: Boolean, required: false, default: false },
+  quotationId: { type: Schema.Types.ObjectId, ref: 'Quotation', required: false },
   time: { type: Date, default: Date.now },
   items: [{
     productId: { type: Schema.Types.ObjectId, ref: 'Product', required: false },

@@ -12,9 +12,13 @@ export async function POST(req: NextRequest, { params }: any) {
 
     await dbConnect();
     let applyTax = false;
+    let invoiceDate: string | undefined;
+    let customerGst: string | undefined;
     try {
       const body = await req.json();
       applyTax = body.applyTax || false;
+      invoiceDate = body.invoiceDate;
+      customerGst = body.customerGst;
     } catch(e) {}
 
     const { id } = await params;
@@ -33,6 +37,7 @@ export async function POST(req: NextRequest, { params }: any) {
     const order = await Order.create({
       customerName: customer.name,
       customerMobile: customer.mobile,
+      customerGst: customerGst || undefined,
       productName: `Monthly Consolidation (${unpaidPurchases.length} items)`,
       qty: unpaidPurchases.reduce((sum, p) => sum + p.qty, 0),
       price: subtotal,
@@ -40,6 +45,7 @@ export async function POST(req: NextRequest, { params }: any) {
       taxAmount: taxAmount,
       priceType: 'monthlyBundle',
       status: 'Paid',
+      time: invoiceDate ? new Date(invoiceDate) : new Date(),
       items: unpaidPurchases.map(p => ({
         productId: p.productId,
         productName: p.productName,

@@ -13,6 +13,7 @@ export interface IProduct extends Document {
   outscans: number;
   isInscanned: boolean;
   vendor?: string;
+  hsn?: string;
 }
 
 const ProductSchema: Schema = new Schema({
@@ -28,6 +29,7 @@ const ProductSchema: Schema = new Schema({
   outscans: { type: Number, required: true, default: 0 },
   isInscanned: { type: Boolean, required: true, default: false },
   vendor: { type: String, required: false, default: '' },
+  hsn: { type: String, required: false, default: '' },
 }, { timestamps: true });
 
 // Optimize for Next.js hot reload where models might be re-registered

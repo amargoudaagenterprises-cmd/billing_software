@@ -23,6 +23,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     if (body.mrpPrice !== undefined) updateData.mrpPrice = body.mrpPrice;
     if (body.qty !== undefined) updateData.qty = body.qty;
     if (body.vendor !== undefined) updateData.vendor = body.vendor;
+    if (body.hsn !== undefined) updateData.hsn = body.hsn;
 
     const updated = await Product.findByIdAndUpdate(id, updateData, { new: true }).lean();
     if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 });

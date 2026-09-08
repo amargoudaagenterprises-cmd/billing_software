@@ -38,6 +38,7 @@ export async function POST(req: NextRequest) {
       outscans: 0,
       isInscanned: false,
       vendor: body.vendor || '',
+      hsn: body.hsn || '',
     });
     return NextResponse.json({ ...product.toObject(), id: product._id.toString() });
   } catch (error) {

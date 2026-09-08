@@ -21,6 +21,7 @@ import {
 const navItems = [
   { href: '/', label: 'Dashboard', icon: <MdOutlineDashboardCustomize /> },
   { href: '/products', label: 'Products', icon: <MdOutlineInventory2 /> },
+  { href: '/quotations', label: 'Quotations', icon: <MdOutlineFactCheck /> },
   { href: '/orders', label: 'Orders', icon: <MdOutlineReceiptLong /> },
   { href: '/monthly-customers', label: 'Monthly Customers', icon: <MdOutlineGroup /> },
   { href: '/vendors', label: 'Vendors', icon: <MdOutlineLocalShipping /> },

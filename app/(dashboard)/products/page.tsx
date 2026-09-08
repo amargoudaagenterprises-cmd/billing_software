@@ -34,6 +34,7 @@ function ProductsContent() {
   const [newMrpPrice, setNewMrpPrice] = useState('');
   const [newQty, setNewQty]       = useState('');
   const [newVendor, setNewVendor] = useState('');
+  const [newHsn, setNewHsn]       = useState('');
 
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<Product | null>(null);
@@ -45,6 +46,7 @@ function ProductsContent() {
   const [editMrpPrice, setEditMrpPrice] = useState('');
   const [editQty, setEditQty] = useState('');
   const [editVendor, setEditVendor] = useState('');
+  const [editHsn, setEditHsn] = useState('');
 
   useEffect(() => {
     const q = searchParams.get('q');
@@ -71,9 +73,10 @@ function ProductsContent() {
       parseFloat(newMrpPrice) || 0,
       parseInt(newQty) || 0,
       newVendor.trim(),
-      newSize.trim()
+      newSize.trim(),
+      newHsn.trim()
     );
-    setNewName(''); setNewSize(''); setNewLandingPrice(''); setNewCustomerPrice(''); setNewPpPrice(''); setNewMrpPrice(''); setNewQty(''); setNewVendor('');
+    setNewName(''); setNewSize(''); setNewLandingPrice(''); setNewCustomerPrice(''); setNewPpPrice(''); setNewMrpPrice(''); setNewQty(''); setNewVendor(''); setNewHsn('');
     setShowForm(false);
     setBarcodeProduct(p);
     showToast('Product added & Barcode generated!', 'success');
@@ -89,6 +92,7 @@ function ProductsContent() {
     setEditMrpPrice(String(p.mrpPrice || 0));
     setEditQty(String(p.qty));
     setEditVendor(p.vendor || '');
+    setEditHsn(p.hsn || '');
   };
 
   const handleSaveEdit = async () => {
@@ -103,7 +107,8 @@ function ProductsContent() {
       parseFloat(editMrpPrice) || 0,
       parseInt(editQty) || 0,
       editVendor.trim(),
-      editSize.trim()
+      editSize.trim(),
+      editHsn.trim()
     );
     setEditingProduct(null);
     showToast('Product updated successfully', 'success');
@@ -147,6 +152,9 @@ function ProductsContent() {
           <div className="product-form-grid">
             <Field label="Product Name">
               <Input value={newName} onChange={e => setNewName(e.target.value)} placeholder="e.g. Asian Paints Apex Emulsion 20L" />
+            </Field>
+            <Field label="HSN Code (Optional)">
+              <Input type="text" value={newHsn} onChange={e => setNewHsn(e.target.value)} placeholder="e.g. 3209" />
             </Field>
             <Field label="Size">
               <Input type="text" value={newSize} onChange={e => setNewSize(e.target.value)} placeholder="e.g. 1L, 500g" />
@@ -230,12 +238,13 @@ function ProductsContent() {
           {filtered.length === 0
             ? <EmptyState message="No products found" />
             : (
-              <Table headers={['#', 'Added Date', 'Product Name', 'Size', 'Vendor', 'Landing Price', 'Customer Price', 'PP Price', 'MRP Price', 'Quantity', 'In-scan Qty', 'Stock', 'System Status', 'Barcode', 'Actions']}>
+              <Table headers={['#', 'Added Date', 'Product Name', 'HSN', 'Size', 'Vendor', 'Landing Price', 'Customer Price', 'PP Price', 'MRP Price', 'Quantity', 'In-scan Qty', 'Stock', 'System Status', 'Barcode', 'Actions']}>
                 {paginatedData.map(p => (
                   <tr key={p.id}>
                     <td style={tdMonoStyle}>{p.id.slice(-6).toUpperCase()}</td>
                     <td style={tdStyle}>{p.createdAt ? new Date(p.createdAt).toLocaleDateString('en-IN') : '-'}</td>
                     <td style={{ ...tdStyle, fontWeight: 500 }}>{p.name}</td>
+                    <td style={tdStyle}>{p.hsn || '-'}</td>
                     <td style={tdStyle}>{p.size || '-'}</td>
                     <td style={tdStyle}>{p.vendor || '-'}</td>
                     <td style={tdMonoStyle}>₹{(p.landingPrice || 0).toLocaleString('en-IN')}</td>
@@ -306,6 +315,9 @@ function ProductsContent() {
             <div className="product-form-grid">
               <Field label="Product Name">
                 <Input value={editName} onChange={e => setEditName(e.target.value)} />
+              </Field>
+              <Field label="HSN Code (Optional)">
+                <Input type="text" value={editHsn} onChange={e => setEditHsn(e.target.value)} />
               </Field>
               <Field label="Size">
                 <Input type="text" value={editSize} onChange={e => setEditSize(e.target.value)} />

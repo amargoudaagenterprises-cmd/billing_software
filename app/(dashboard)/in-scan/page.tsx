@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useStore } from '@/context/StoreContext';
 import {
   PageHeader, Card, CardHead, CardBody, Button,
@@ -22,6 +22,20 @@ export default function InScanPage() {
   const { products, scanLog, doInscan, showToast } = useStore();
 
   const [scanInId, setScanInId] = useState('');
+  const [productSearch, setProductSearch] = useState('');
+  const [showProductDropdown, setShowProductDropdown] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setShowProductDropdown(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
   const [scanInQty, setScanInQty] = useState('1');
   const [scanInBarcode, setScanInBarcode] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -38,6 +52,7 @@ export default function InScanPage() {
       if (p) {
         if (type === 'in') {
           setScanInId(p.id);
+          setProductSearch(p.size ? `${p.name} - ${p.size}` : p.name);
         }
         showToast('Barcode recognized! You can now adjust quantity and confirm.', 'info');
       } else {
@@ -64,6 +79,7 @@ export default function InScanPage() {
       showToast(`In-scanned ${qty}× ${products.find(p => p.id === id)?.name.split(' ').slice(0, 3).join(' ')}…`, 'success');
 
       setScanInId('');
+      setProductSearch('');
       setScanInQty('1');
       setScanInBarcode('');
     } catch (error: any) {
@@ -119,7 +135,7 @@ export default function InScanPage() {
 
         <div className="two-col-grid" style={{ marginBottom: 20 }}>
           {/* IN-SCAN */}
-          <Card>
+          <Card style={{ overflow: 'visible' }}>
             <CardHead title="▼ In-Scan — Stock In" />
             <CardBody>
               <Field label="Scan Barcode (Focus & Scan)">
@@ -137,10 +153,46 @@ export default function InScanPage() {
                 />
               </Field>
               <Field label="Product (Manual Select)">
-                <Select value={scanInId} onChange={e => setScanInId(e.target.value)}>
-                  <option value="">— select product —</option>
-                  {products.map(p => <option key={p.id} value={p.id}>{p.size ? `${p.name} - ${p.size}` : p.name}</option>)}
-                </Select>
+                <div style={{ position: 'relative' }} ref={dropdownRef}>
+                  <Input
+                    value={productSearch}
+                    onChange={e => {
+                      setProductSearch(e.target.value);
+                      setShowProductDropdown(true);
+                      if (!e.target.value) setScanInId('');
+                    }}
+                    onFocus={() => setShowProductDropdown(true)}
+                    placeholder="Search product..."
+                  />
+                  {showProductDropdown && (
+                    <div style={{
+                      position: 'absolute', top: '100%', left: 0, right: 0,
+                      background: '#fff', border: '1px solid #e5e7eb', borderRadius: 8,
+                      marginTop: 4, maxHeight: 200, overflowY: 'auto', zIndex: 10,
+                      boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+                    }}>
+                      {products.filter(p => (p.size ? `${p.name} - ${p.size}` : p.name).toLowerCase().includes(productSearch.toLowerCase())).length === 0 ? (
+                        <div style={{ padding: '10px 14px', fontSize: 13, color: '#9ca3af' }}>No products found</div>
+                      ) : (
+                        products.filter(p => (p.size ? `${p.name} - ${p.size}` : p.name).toLowerCase().includes(productSearch.toLowerCase())).map(p => (
+                          <div
+                            key={p.id}
+                            onClick={() => {
+                              setScanInId(p.id);
+                              setProductSearch(p.size ? `${p.name} - ${p.size}` : p.name);
+                              setShowProductDropdown(false);
+                            }}
+                            style={{ padding: '10px 14px', fontSize: 14, cursor: 'pointer', borderBottom: '1px solid #f3f4f6', background: scanInId === p.id ? '#eff6ff' : 'transparent' }}
+                            onMouseEnter={e => e.currentTarget.style.background = '#f9fafb'}
+                            onMouseLeave={e => e.currentTarget.style.background = scanInId === p.id ? '#eff6ff' : 'transparent'}
+                          >
+                            {p.size ? `${p.name} - ${p.size}` : p.name}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </div>
               </Field>
               <Field label="Quantity to stock in">
                 <Input type="number" value={scanInQty} onChange={e => setScanInQty(e.target.value)} min={1} />

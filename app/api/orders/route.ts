@@ -36,6 +36,7 @@ export async function GET(req: NextRequest) {
       productId: p.productId?.toString(),
       customerName: p.customerId ? p.customerId.name : 'Unknown',
       customerMobile: p.customerId ? p.customerId.mobile : '',
+      customerGst: p.customerId ? p.customerId.gstin : '',
       productName: p.productName,
       size: p.size || '',
       qty: p.qty,
@@ -67,7 +68,7 @@ export async function POST(req: NextRequest) {
     if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
     await dbConnect();
-    const { productId, customerName, customerMobile, productName, size, qty, price, totalAmount, taxAmount, priceType, status, items } = await req.json();
+    const { productId, customerName, customerMobile, customerGst, invoiceDate, productName, size, qty, price, totalAmount, taxAmount, priceType, status, items, isFromQuotation, quotationId } = await req.json();
     
     if (!qty || qty <= 0) {
       return NextResponse.json({ error: 'Invalid quantity' }, { status: 400 });
@@ -106,18 +107,27 @@ export async function POST(req: NextRequest) {
 
     const order = await Order.create({
       productId: productId || undefined,
-      customerName: customerName || 'Walk-in Customer',
-      customerMobile: customerMobile || '',
+      customerName,
+      customerMobile,
+      customerGst,
       productName,
-      size: size || '',
+      size,
       qty,
       price,
       totalAmount: expectedTotalAmount,
       taxAmount: taxAmount || 0,
       priceType,
       status: status || 'Paid',
-      items: items || []
+      isFromQuotation: isFromQuotation || false,
+      quotationId: quotationId || undefined,
+      items: items || [],
+      time: invoiceDate ? new Date(invoiceDate) : new Date()
     });
+    
+    if (quotationId) {
+      const Quotation = (await import('@/models/Quotation')).default;
+      await Quotation.findByIdAndUpdate(quotationId, { isConverted: true });
+    }
     
     return NextResponse.json(order);
   } catch (error) {

@@ -19,6 +19,7 @@ interface Order {
   status: string;
   time: string;
   isMonthlyPurchase?: boolean;
+  isFromQuotation?: boolean;
   size?: string;
   items?: Array<{
     productName: string;
@@ -237,6 +238,11 @@ export default function OrdersPage() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <Pill variant={order.status === 'Paid' ? 'ok' : 'out'}>{order.status}</Pill>
                       {order.isMonthlyPurchase && <Pill variant="in">Monthly Tab</Pill>}
+                      {order.isFromQuotation && (
+                        <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 9999, fontWeight: 600, background: 'var(--gold-light)', color: 'var(--bg)' }}>
+                          From Quotation
+                        </span>
+                      )}
                     </div>
                   </td>
                   <td style={tdStyle}>

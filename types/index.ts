@@ -12,6 +12,7 @@ export interface Product {
   outscans: number;
   isInscanned: boolean;
   vendor?: string;
+  hsn?: string;
   createdAt?: string | Date;
 }
 
@@ -66,4 +67,26 @@ export interface Vendor {
   name: string;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface QuotationItem {
+  productId?: string;
+  productName: string;
+  size?: string;
+  qty: number;
+  price: number;
+  total: number;
+  priceType?: string;
+  hsn?: string;
+}
+
+export interface Quotation {
+  id: string;
+  customerName: string;
+  customerMobile?: string;
+  totalAmount: number;
+  taxAmount?: number;
+  time: string | Date;
+  isConverted: boolean;
+  items: QuotationItem[];
 }
