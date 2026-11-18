@@ -165,6 +165,12 @@ function QuotationsContent() {
       setCart(newCart);
       showToast(`Added ${selectedProduct.name} to cart`, 'success');
     }
+
+    // Reset product selection inputs to a fresh, blank state
+    setProductSearch('');
+    setScanOutId('');
+    setScanOutQty('1');
+    setScanOutBarcode('');
   };
 
   const removeFromCart = (index: number) => {

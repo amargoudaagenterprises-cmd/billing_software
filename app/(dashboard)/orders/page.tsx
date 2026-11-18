@@ -8,6 +8,7 @@ import { Banknote, AlertTriangle } from 'lucide-react';
 
 interface Order {
   _id: string;
+  productId?: string;
   customerName: string;
   customerMobile: string;
   productName: string;
@@ -22,6 +23,7 @@ interface Order {
   isFromQuotation?: boolean;
   size?: string;
   items?: Array<{
+    productId?: string;
     productName: string;
     size?: string;
     qty: number;
@@ -37,12 +39,13 @@ export default function OrdersPage() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [sizeFilter, setSizeFilter] = useState('');
+  const [vendorFilter, setVendorFilter] = useState('');
   const [paymentFilter, setPaymentFilter] = useState<'All' | 'Paid' | 'Unpaid'>('All');
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedBill, setSelectedBill] = useState<Order | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<{ id: string, type: 'Paid' | 'Unpaid' } | null>(null);
   const itemsPerPage = 30;
-  const { products, showToast, setProductLocally, addScanLogLocally } = useStore();
+  const { products, vendors, showToast, setProductLocally, addScanLogLocally } = useStore();
 
   const handleMarkPaid = async (id: string) => {
     try {
@@ -101,6 +104,18 @@ export default function OrdersPage() {
   const filteredOrders = orders
     .filter(o => filterByDateRange(o.time, startDate, endDate))
     .filter(o => paymentFilter === 'All' ? true : o.status === paymentFilter)
+    .filter(o => {
+      if (!vendorFilter) return true;
+      const targetVendor = vendorFilter.toLowerCase();
+      if (o.items && o.items.length > 0) {
+        return o.items.some(item => {
+          const prod = products.find(p => (item.productId && p.id === item.productId) || p.name.toLowerCase() === item.productName.toLowerCase());
+          return prod?.vendor && prod.vendor.toLowerCase() === targetVendor;
+        });
+      }
+      const prod = products.find(p => (o.productId && p.id === o.productId) || p.name.toLowerCase() === o.productName.toLowerCase());
+      return prod?.vendor && prod.vendor.toLowerCase() === targetVendor;
+    })
     .filter(o => {
       if (!sizeFilter) return true;
       const s = sizeFilter.toLowerCase();
@@ -175,6 +190,18 @@ export default function OrdersPage() {
                 startDate={startDate} endDate={endDate} 
                 onStartDateChange={setStartDate} onEndDateChange={setEndDate} 
               />
+              {vendors.length > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 12px', flex: '1 1 140px' }}>
+                  <select
+                    value={vendorFilter}
+                    onChange={e => { setVendorFilter(e.target.value); setCurrentPage(1); }}
+                    style={{ background: 'none', border: 'none', outline: 'none', fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: 'var(--text)', cursor: 'pointer', width: '100%' }}
+                  >
+                    <option value="">All Vendors</option>
+                    {vendors.map(v => <option key={v.id} value={v.name}>{v.name}</option>)}
+                  </select>
+                </div>
+              )}
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 12px', flex: '1 1 120px' }}>
                 <span style={{ color: 'var(--text3)' }}>⌕</span>
                 <input
