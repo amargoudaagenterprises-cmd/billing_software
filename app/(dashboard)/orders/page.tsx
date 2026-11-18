@@ -197,7 +197,12 @@ export default function OrdersPage() {
             <Table headers={['Date', 'Customer', 'Mobile Number', 'Product', 'Size', 'Vendor', 'Qty', 'Total', 'Status', 'Action']}>
               {paginatedOrders.map(order => (
                 <tr key={order._id}>
-                  <td style={tdMonoStyle}>{new Date(order.time).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}</td>
+                  <td style={tdMonoStyle}>
+                    <div>{new Date(order.time).toLocaleDateString('en-IN')}</div>
+                    <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 2 }}>
+                      {new Date(order.time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                    </div>
+                  </td>
                   <td style={{...tdStyle, fontWeight: 500}}>{order.customerName}</td>
                   <td style={tdStyle}>{order.customerMobile || '-'}</td>
                   <td style={tdStyle}>

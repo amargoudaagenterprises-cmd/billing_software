@@ -34,6 +34,19 @@ export async function POST(req: NextRequest, { params }: any) {
     const taxAmount = applyTax ? subtotal * 0.18 : 0;
     const finalTotal = subtotal + taxAmount;
 
+    let orderTime = new Date();
+    if (invoiceDate) {
+      if (typeof invoiceDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(invoiceDate)) {
+        const [year, month, day] = invoiceDate.split('-').map(Number);
+        orderTime.setFullYear(year, month - 1, day);
+      } else {
+        const parsed = new Date(invoiceDate);
+        if (!isNaN(parsed.getTime())) {
+          orderTime = parsed;
+        }
+      }
+    }
+
     const order = await Order.create({
       customerName: customer.name,
       customerMobile: customer.mobile,
@@ -45,7 +58,7 @@ export async function POST(req: NextRequest, { params }: any) {
       taxAmount: taxAmount,
       priceType: 'monthlyBundle',
       status: 'Paid',
-      time: invoiceDate ? new Date(invoiceDate) : new Date(),
+      time: orderTime,
       items: unpaidPurchases.map(p => ({
         productId: p.productId,
         productName: p.productName,

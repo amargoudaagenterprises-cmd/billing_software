@@ -27,8 +27,12 @@ export async function GET(req: NextRequest) {
         purchaseDateFilter.$gte = new Date(startDateStr);
       }
       if (endDateStr) {
-        orderDateFilter.$lte = new Date(endDateStr);
-        purchaseDateFilter.$lte = new Date(endDateStr);
+        const eDate = new Date(endDateStr);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(endDateStr)) {
+          eDate.setHours(23, 59, 59, 999);
+        }
+        orderDateFilter.$lte = eDate;
+        purchaseDateFilter.$lte = eDate;
       }
       
       orderQuery.time = orderDateFilter;

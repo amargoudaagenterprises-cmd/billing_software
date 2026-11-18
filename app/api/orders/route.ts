@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
     // Fetch regular orders and monthly purchases concurrently
     const [rawOrders, rawPurchases] = await Promise.all([
       Order.find({ priceType: { $ne: 'monthlyBundle' } })
-        .sort({ time: -1 })
+        .sort({ time: -1, createdAt: -1 })
         .limit(100)
         .lean(),
       MonthlyPurchase.find({ status: 'Paid' })
@@ -29,6 +29,23 @@ export async function GET(req: NextRequest) {
         .limit(100)
         .lean()
     ]);
+
+    // Map regular orders and recover actual time from createdAt if time was stored at UTC midnight
+    const mappedOrders = rawOrders.map((o: any) => {
+      let t = o.time ? new Date(o.time) : (o.createdAt ? new Date(o.createdAt) : new Date());
+      if (o.time && o.createdAt) {
+        const timeDate = new Date(o.time);
+        if (timeDate.getUTCHours() === 0 && timeDate.getUTCMinutes() === 0 && timeDate.getUTCSeconds() === 0) {
+          const c = new Date(o.createdAt);
+          timeDate.setHours(c.getHours(), c.getMinutes(), c.getSeconds(), c.getMilliseconds());
+          t = timeDate;
+        }
+      }
+      return {
+        ...o,
+        time: t
+      };
+    });
 
     // Map monthly purchases to look like orders for the frontend
     const mappedPurchases = rawPurchases.map((p: any) => ({
@@ -51,7 +68,7 @@ export async function GET(req: NextRequest) {
     }));
 
     // Combine, sort by time descending, and limit to 100
-    const combined = [...rawOrders, ...mappedPurchases]
+    const combined = [...mappedOrders, ...mappedPurchases]
       .sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime())
       .slice(0, 100);
 
@@ -105,6 +122,19 @@ export async function POST(req: NextRequest) {
       expectedTotalAmount = activePrice * qty + (taxAmount || 0);
     }
 
+    let orderTime = new Date();
+    if (invoiceDate) {
+      if (typeof invoiceDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(invoiceDate)) {
+        const [year, month, day] = invoiceDate.split('-').map(Number);
+        orderTime.setFullYear(year, month - 1, day);
+      } else {
+        const parsed = new Date(invoiceDate);
+        if (!isNaN(parsed.getTime())) {
+          orderTime = parsed;
+        }
+      }
+    }
+
     const order = await Order.create({
       productId: productId || undefined,
       customerName,
@@ -121,7 +151,7 @@ export async function POST(req: NextRequest) {
       isFromQuotation: isFromQuotation || false,
       quotationId: quotationId || undefined,
       items: items || [],
-      time: invoiceDate ? new Date(invoiceDate) : new Date()
+      time: orderTime
     });
     
     if (quotationId) {
