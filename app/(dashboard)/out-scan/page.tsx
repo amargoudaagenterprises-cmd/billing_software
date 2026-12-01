@@ -9,6 +9,8 @@ import {
   EmptyState, tdStyle, tdMonoStyle, Pagination
 } from '@/components/ui';
 import { DateRangeFilter, filterByDateRange } from '@/components/DateRangeFilter';
+import { ProductSizeSelector } from '@/components/ProductSizeSelector';
+import { TaxInvoicePreview } from '@/components/TaxInvoicePreview';
 import { numberToWords } from '@/lib/numberToWords';
 import { FileText, Phone, User, Barcode, PackageSearch, Box, Tag, MapPin, ShoppingCart, AlertTriangle } from 'lucide-react';
 
@@ -92,6 +94,8 @@ function OutScanContent() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [bill, setBill] = useState<Bill | null>(null);
   const [isPaying, setIsPaying] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<'Cash' | 'UPI'>('Cash');
+  const [scannedGroup, setScannedGroup] = useState<{ name: string; nonce: number } | null>(null);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [sizeFilter, setSizeFilter] = useState('');
@@ -104,13 +108,22 @@ function OutScanContent() {
       const barcodeIdEnd = match[1].toLowerCase();
       const p = products.find(prod => String(prod.id).toLowerCase().endsWith(barcodeIdEnd));
       if (p) {
+        const sameNameVariants = products.filter(
+          prod => prod.name.trim().toLowerCase() === p.name.trim().toLowerCase()
+        );
+        if (sameNameVariants.length > 1) {
+          setScannedGroup({ name: p.name.trim(), nonce: Date.now() });
+          setScanOutBarcode('');
+          showToast(`${p.name} scanned — please select size`, 'info');
+          return;
+        }
         if (!p.isInscanned) {
           showToast('This product has not been in-scanned yet.', 'error');
           setScanOutBarcode('');
           return;
         }
 
-        // Auto-add to cart on scan
+        // Auto-add to cart on scan for single-size product
         addToCart(String(p.id), 1, selectedPriceType);
         setScanOutBarcode('');
       } else {
@@ -326,7 +339,7 @@ function OutScanContent() {
         const res = await fetch(`/api/orders/${bill.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status: 'Paid' })
+          body: JSON.stringify({ status: 'Paid', paymentMethod })
         });
         if (!res.ok) throw new Error('Failed to update order status');
       } else {
@@ -344,6 +357,7 @@ function OutScanContent() {
             taxAmount: bill.taxAmount || 0,
             priceType: 'multiple',
             status: 'Paid',
+            paymentMethod,
             items: bill.items.map(item => ({
               productId: item.productId,
               productName: item.productName,
@@ -546,52 +560,15 @@ function OutScanContent() {
                 <div style={{ fontSize: 11, color: '#9ca3af' }}>Scan or enter the barcode of the product</div>
               </div>
 
-              <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <label style={{ fontSize: 12, fontWeight: 700, color: '#1f2937' }}>Product (Manual Select) <span style={{ color: '#ef4444' }}>*</span></label>
-                <div style={{ position: 'relative' }} ref={dropdownRef}>
-                  <div style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: '#60a5fa' }}>
-                    <PackageSearch size={18} strokeWidth={1.5} />
-                  </div>
-                  <Input
-                    value={productSearch}
-                    onChange={e => {
-                      setProductSearch(e.target.value);
-                      setShowProductDropdown(true);
-                      if (!e.target.value) setScanOutId('');
-                    }}
-                    onFocus={() => setShowProductDropdown(true)}
-                    placeholder="Search product..."
-                    style={{ paddingLeft: 42, background: '#fff', border: '1px solid #e5e7eb' }}
-                  />
-                  {showProductDropdown && (
-                    <div style={{
-                      position: 'absolute', top: '100%', left: 0, right: 0,
-                      background: '#fff', border: '1px solid #e5e7eb', borderRadius: 8,
-                      marginTop: 4, maxHeight: 200, overflowY: 'auto', zIndex: 10,
-                      boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
-                    }}>
-                      {products.filter(p => (p.size ? `${p.name} - ${p.size}` : p.name).toLowerCase().includes(productSearch.toLowerCase())).length === 0 ? (
-                        <div style={{ padding: '10px 14px', fontSize: 13, color: '#9ca3af' }}>No products found</div>
-                      ) : (
-                        products.filter(p => (p.size ? `${p.name} - ${p.size}` : p.name).toLowerCase().includes(productSearch.toLowerCase())).map(p => (
-                          <div
-                            key={p.id}
-                            onClick={() => {
-                              setScanOutId(p.id);
-                              setProductSearch(p.size ? `${p.name} - ${p.size}` : p.name);
-                              setShowProductDropdown(false);
-                            }}
-                            style={{ padding: '10px 14px', fontSize: 14, cursor: 'pointer', borderBottom: '1px solid #f3f4f6', background: scanOutId === p.id ? '#eff6ff' : 'transparent' }}
-                            onMouseEnter={e => e.currentTarget.style.background = '#f9fafb'}
-                            onMouseLeave={e => e.currentTarget.style.background = scanOutId === p.id ? '#eff6ff' : 'transparent'}
-                          >
-                            {p.size ? `${p.name} - ${p.size}` : p.name}
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  )}
-                </div>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <ProductSizeSelector
+                  products={products}
+                  selectedProductId={scanOutId}
+                  onSelectProductId={setScanOutId}
+                  scannedGroup={scannedGroup}
+                  priceType={selectedPriceType}
+                  stockField="inscans"
+                />
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -801,185 +778,76 @@ function OutScanContent() {
               <div id="print-bill-area" className="animate-fade-up">
                 <div className="generated-bill-title" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, color: 'var(--text3)', marginBottom: 8 }}>Generated Bill Preview</div>
 
-                {/* Outer Box */}
-                <div className="bill-preview" style={{ border: '2px solid #000', fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif", color: '#000', background: '#fff' }}>
-
-                  {/* Top Header Row */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderBottom: '2px solid #000' }}>
-                    {/* Left: Company Details */}
-                    <div style={{ padding: '16px', borderRight: '2px solid #000' }}>
-                      <h1 style={{ margin: '0 0 8px', fontSize: 24, fontWeight: 800 }}>AG Enterprises</h1>
-                      <div style={{ fontSize: 13, lineHeight: 1.4 }}>
-                        Opp. Government Hospital, Near Union Bank,<br />
-                        Saidapur 585221, Karnataka<br />
-                        India<br />
-                        <strong>Phone:</strong> +91 86604 11135
-                      </div>
-                    </div>
-                    {/* Right: Invoice Type & Details */}
-                    <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                      <div style={{ textAlign: 'right' }}>
-                        <h2 style={{ margin: 0, fontSize: 28, fontWeight: 600, letterSpacing: 1 }}>{bill.taxAmount > 0 ? 'TAX INVOICE' : 'INVOICE'}</h2>
-                      </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: 8, fontSize: 13, marginTop: 16 }}>
-                        <strong>Invoice Date</strong> <span>: {bill.time.toLocaleDateString('en-IN', { month: '2-digit', day: '2-digit', year: 'numeric' })}</span>
-                        <strong>Place of Supply</strong> <span>: Karnataka (29)</span>
-                      </div>
-                    </div>
+                <TaxInvoicePreview
+                  invoiceNumber={bill.id ? bill.id.slice(-6).toUpperCase() : '000001'}
+                  invoiceDate={bill.time}
+                  customerName={bill.customer}
+                  customerMobile={bill.customerMobile}
+                  customerGst={gstNo}
+                  items={bill.items.map(item => ({
+                    productName: item.productName,
+                    size: item.size,
+                    hsn: item.hsn,
+                    qty: item.qty,
+                    rate: item.activePrice,
+                    amount: item.subtotal,
+                  }))}
+                  taxAmount={bill.taxAmount}
+                  isPaid={isPaying}
+                />
+                <div id="print-bill-buttons" style={{ marginTop: 12 }}>
+                  <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+                    {(['Cash', 'UPI'] as const).map(method => (
+                      <button
+                        key={method}
+                        type="button"
+                        disabled={isPaying}
+                        onClick={() => setPaymentMethod(method)}
+                        style={{
+                          flex: 1,
+                          padding: '7px 12px',
+                          borderRadius: 8,
+                          fontSize: 13,
+                          fontWeight: 600,
+                          cursor: isPaying ? 'default' : 'pointer',
+                          border: paymentMethod === method ? '2px solid var(--primary)' : '1px solid var(--border)',
+                          background: paymentMethod === method ? 'var(--primary-dim)' : 'var(--bg3)',
+                          color: paymentMethod === method ? 'var(--primary)' : 'var(--text2)',
+                        }}
+                      >
+                        {method === 'Cash' ? '💵 Cash' : '📱 UPI'}
+                      </button>
+                    ))}
                   </div>
-
-                  {/* Customer Row */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderBottom: '2px solid #000' }}>
-                    <div style={{ padding: '16px', borderRight: '2px solid #000' }}>
-                      <h3 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700 }}>Billed To:</h3>
-                      <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>{bill.customer || 'Walk-in Customer'}</div>
-                      {bill.customerMobile && <div style={{ fontSize: 13, marginBottom: 4 }}><strong>Phone:</strong> +91 {bill.customerMobile}</div>}
-                    </div>
-                    <div style={{ padding: '16px' }}>
-                      {gstNo && (
-                        <>
-                          <h3 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700 }}>GSTIN / Details:</h3>
-                          <div style={{ fontSize: 13, whiteSpace: 'pre-wrap' }}>{gstNo}</div>
-                        </>
+                  <div style={{ display: 'flex', gap: 10 }}>
+                    <Button variant="ghost" style={{ flex: 1 }} onClick={() => {
+                      window.print();
+                      showToast('Bill sent to printer', 'info');
+                    }}>
+                      ⎙ Print
+                    </Button>
+                    <Button
+                      variant="green"
+                      style={{
+                        flex: 1,
+                        position: 'relative',
+                        overflow: 'hidden',
+                        ...(isPaying ? { background: 'var(--green)', color: '#fff' } : {})
+                      }}
+                      onClick={handlePayment}
+                      disabled={isPaying}
+                    >
+                      {isPaying && (
+                        <span style={{
+                          position: 'absolute', top: '50%', left: '50%', width: 100, height: 100,
+                          background: 'rgba(255,255,255,0.4)', borderRadius: '50%',
+                          transform: 'translate(-50%, -50%) scale(0)',
+                          animation: 'ripple 0.8s ease-out forwards'
+                        }} />
                       )}
-                    </div>
+                      <span style={{ position: 'relative', zIndex: 1 }}>{isPaying ? `✔ Paid (${paymentMethod})` : `Pay (${paymentMethod})`}</span>
+                    </Button>
                   </div>
-
-                  {/* Table */}
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-                    <thead>
-                      <tr style={{ borderBottom: '2px solid #000', backgroundColor: '#f9fafb' }}>
-                        <th rowSpan={2} style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center', width: 40, borderBottom: '2px solid #000' }}>#</th>
-                        <th rowSpan={2} style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'left', borderBottom: '2px solid #000' }}>Description</th>
-                        <th rowSpan={2} style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center', width: 80, borderBottom: '2px solid #000' }}>HSN/SAC</th>
-                        <th rowSpan={2} style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center', width: 50, borderBottom: '2px solid #000' }}>Qty</th>
-                        <th rowSpan={2} style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'right', width: 80, borderBottom: '2px solid #000' }}>Rate</th>
-                        <th colSpan={2} style={{ padding: '4px 8px', borderRight: '1px solid #000', textAlign: 'center', borderBottom: '1px solid #000' }}>CGST</th>
-                        <th colSpan={2} style={{ padding: '4px 8px', borderRight: '1px solid #000', textAlign: 'center', borderBottom: '1px solid #000' }}>SGST</th>
-                        <th rowSpan={2} style={{ padding: 8, textAlign: 'right', width: 100, borderBottom: '2px solid #000' }}>Amount</th>
-                      </tr>
-                      <tr style={{ borderBottom: '2px solid #000', backgroundColor: '#f9fafb' }}>
-                        <th style={{ padding: '4px 8px', borderRight: '1px solid #000', textAlign: 'center', width: 50 }}>%</th>
-                        <th style={{ padding: '4px 8px', borderRight: '1px solid #000', textAlign: 'right', width: 70 }}>Amt</th>
-                        <th style={{ padding: '4px 8px', borderRight: '1px solid #000', textAlign: 'center', width: 50 }}>%</th>
-                        <th style={{ padding: '4px 8px', borderRight: '1px solid #000', textAlign: 'right', width: 70 }}>Amt</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {bill.items.map((item, idx) => {
-                        const taxRate = bill.taxAmount > 0 ? 9 : 0;
-                        const itemSubtotal = item.subtotal;
-                        const itemTax = bill.taxAmount > 0 ? itemSubtotal * 0.09 : 0;
-
-                        return (
-                          <tr key={idx} style={{ borderBottom: '1px solid #e5e7eb' }}>
-                            <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center' }}>{idx + 1}</td>
-                            <td style={{ padding: 8, borderRight: '1px solid #000' }}>
-                              <div style={{ fontWeight: 500 }}>{item.productName}</div>
-                              {item.size && <div style={{ fontSize: 11, color: '#666', marginTop: 2 }}>Size: {item.size}</div>}
-                            </td>
-                            <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center' }}>{item.hsn || '-'}</td>
-                            <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center' }}>{item.qty}</td>
-                            <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'right' }}>{item.activePrice.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                            <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center' }}>{taxRate}%</td>
-                            <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'right' }}>{itemTax.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                            <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center' }}>{taxRate}%</td>
-                            <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'right' }}>{itemTax.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                            <td style={{ padding: 8, textAlign: 'right' }}>{(itemSubtotal + (itemTax * 2)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                          </tr>
-                        );
-                      })}
-
-                      {/* Fill empty space if few items */}
-                      {bill.items.length < 5 && (
-                        <tr>
-                          <td style={{ padding: 8, borderRight: '1px solid #000', height: `${(5 - bill.items.length) * 40}px` }}></td>
-                          <td style={{ padding: 8, borderRight: '1px solid #000' }}></td>
-                          <td style={{ padding: 8, borderRight: '1px solid #000' }}></td>
-                          <td style={{ padding: 8, borderRight: '1px solid #000' }}></td>
-                          <td style={{ padding: 8, borderRight: '1px solid #000' }}></td>
-                          <td style={{ padding: 8, borderRight: '1px solid #000' }}></td>
-                          <td style={{ padding: 8, borderRight: '1px solid #000' }}></td>
-                          <td style={{ padding: 8, borderRight: '1px solid #000' }}></td>
-                          <td style={{ padding: 8, borderRight: '1px solid #000' }}></td>
-                          <td style={{ padding: 8 }}></td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-
-                  {/* Footer Totals Row */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', borderTop: '2px solid #000' }}>
-                    <div style={{ padding: '16px', borderRight: '2px solid #000', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                      <div>
-                        <div style={{ fontSize: 12, color: '#666', marginBottom: 4 }}>Total In Words</div>
-                        <div style={{ fontWeight: 700, fontStyle: 'italic' }}>
-                          Indian Rupee {numberToWords(Math.round(bill.finalTotal))} Only
-                        </div>
-                      </div>
-                      <div style={{ fontSize: 13, marginTop: 24, color: '#444' }}>Thanks for your business.</div>
-                    </div>
-                    <div style={{ padding: '12px 16px', fontSize: 13 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                        <span>Sub Total</span>
-                        <span>{bill.subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                        <span>CGST (9%)</span>
-                        <span>{(bill.taxAmount / 2).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                        <span>SGST (9%)</span>
-                        <span>{(bill.taxAmount / 2).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, paddingBottom: 6, borderBottom: '1px solid #e5e7eb' }}>
-                        <span>Rounding</span>
-                        <span>0.00</span>
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontWeight: 800, fontSize: 15 }}>
-                        <span>Total</span>
-                        <span>₹{bill.finalTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', color: '#ef4444' }}>
-                        <span>Payment Made</span>
-                        <span>(-) {bill.finalTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, paddingTop: 6, borderTop: '1px solid #e5e7eb', fontWeight: 800 }}>
-                        <span>Balance Due</span>
-                        <span>₹0.00</span>
-                      </div>
-                    </div>
-                  </div>
-
-                </div>
-                <div style={{ display: 'flex', gap: 10, marginTop: 10 }} id="print-bill-buttons">
-                  <Button variant="ghost" style={{ flex: 1 }} onClick={() => {
-                    window.print();
-                    showToast('Bill sent to printer', 'info');
-                  }}>
-                    ⎙ Print
-                  </Button>
-                  <Button
-                    variant="green"
-                    style={{
-                      flex: 1,
-                      position: 'relative',
-                      overflow: 'hidden',
-                      ...(isPaying ? { background: 'var(--green)', color: '#fff' } : {})
-                    }}
-                    onClick={handlePayment}
-                    disabled={isPaying}
-                  >
-                    {isPaying && (
-                      <span style={{
-                        position: 'absolute', top: '50%', left: '50%', width: 100, height: 100,
-                        background: 'rgba(255,255,255,0.4)', borderRadius: '50%',
-                        transform: 'translate(-50%, -50%) scale(0)',
-                        animation: 'ripple 0.8s ease-out forwards'
-                      }} />
-                    )}
-                    <span style={{ position: 'relative', zIndex: 1 }}>{isPaying ? '✔ Payed' : 'Payment'}</span>
-                  </Button>
                 </div>
               </div>
             )}

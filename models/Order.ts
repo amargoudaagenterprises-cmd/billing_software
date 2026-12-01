@@ -13,6 +13,8 @@ export interface IOrder extends Document {
   taxAmount?: number;
   priceType?: string;
   status: string;
+  paymentMethod?: 'Cash' | 'UPI';
+  paidAt?: Date;
   isFromQuotation?: boolean;
   quotationId?: mongoose.Types.ObjectId;
   time: Date;
@@ -40,6 +42,8 @@ const OrderSchema: Schema = new Schema({
   taxAmount: { type: Number, required: false, default: 0 },
   priceType: { type: String, required: false },
   status: { type: String, required: true, default: 'Paid' },
+  paymentMethod: { type: String, enum: ['Cash', 'UPI'], required: false },
+  paidAt: { type: Date, required: false },
   isFromQuotation: { type: Boolean, required: false, default: false },
   quotationId: { type: Schema.Types.ObjectId, ref: 'Quotation', required: false },
   time: { type: Date, default: Date.now },

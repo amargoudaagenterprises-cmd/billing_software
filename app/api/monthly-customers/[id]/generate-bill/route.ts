@@ -14,11 +14,13 @@ export async function POST(req: NextRequest, { params }: any) {
     let applyTax = false;
     let invoiceDate: string | undefined;
     let customerGst: string | undefined;
+    let paymentMethod: 'Cash' | 'UPI' = 'Cash';
     try {
       const body = await req.json();
       applyTax = body.applyTax || false;
       invoiceDate = body.invoiceDate;
       customerGst = body.customerGst;
+      if (body.paymentMethod === 'UPI') paymentMethod = 'UPI';
     } catch(e) {}
 
     const { id } = await params;
@@ -58,6 +60,8 @@ export async function POST(req: NextRequest, { params }: any) {
       taxAmount: taxAmount,
       priceType: 'monthlyBundle',
       status: 'Paid',
+      paymentMethod,
+      paidAt: orderTime,
       time: orderTime,
       items: unpaidPurchases.map(p => ({
         productId: p.productId,
@@ -73,13 +77,15 @@ export async function POST(req: NextRequest, { params }: any) {
       await Promise.all(unpaidPurchases.map(p => {
         p.taxAmount = p.total * 0.18;
         p.status = 'Paid';
+        p.paymentMethod = paymentMethod;
+        p.paidAt = orderTime;
         p.billId = order._id as any;
         return p.save();
       }));
     } else {
       await MonthlyPurchase.updateMany(
         { customerId: id, status: 'Unpaid' },
-        { $set: { status: 'Paid', billId: order._id } }
+        { $set: { status: 'Paid', paymentMethod, paidAt: orderTime, billId: order._id } }
       );
     }
 

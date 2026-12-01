@@ -9,6 +9,8 @@ import {
   EmptyState, tdStyle, tdMonoStyle, Pagination
 } from '@/components/ui';
 import { DateRangeFilter, filterByDateRange } from '@/components/DateRangeFilter';
+import { ProductSizeSelector } from '@/components/ProductSizeSelector';
+import { TaxInvoicePreview } from '@/components/TaxInvoicePreview';
 import { FileText, Phone, User, Barcode, PackageSearch, Box, Tag, MapPin, ShoppingCart, AlertTriangle, X, Save } from 'lucide-react';
 
 interface CartItem {
@@ -91,6 +93,7 @@ function QuotationsContent() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [bill, setBill] = useState<Bill | null>(null);
   const [isPaying, setIsPaying] = useState(false);
+  const [scannedGroup, setScannedGroup] = useState<{ name: string; nonce: number } | null>(null);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [sizeFilter, setSizeFilter] = useState('');
@@ -103,13 +106,22 @@ function QuotationsContent() {
       const barcodeIdEnd = match[1].toLowerCase();
       const p = products.find(prod => String(prod.id).toLowerCase().endsWith(barcodeIdEnd));
       if (p) {
+        const sameNameVariants = products.filter(
+          prod => prod.name.trim().toLowerCase() === p.name.trim().toLowerCase()
+        );
+        if (sameNameVariants.length > 1) {
+          setScannedGroup({ name: p.name.trim(), nonce: Date.now() });
+          setScanOutBarcode('');
+          showToast(`${p.name} scanned — please select size`, 'info');
+          return;
+        }
         if (!p.isInscanned) {
           showToast('This product has not been in-scanned yet.', 'error');
           setScanOutBarcode('');
           return;
         }
 
-        // Auto-add to cart on scan
+        // Auto-add to cart on scan for single-size product
         addToCart(String(p.id), 1, selectedPriceType);
         setScanOutBarcode('');
       } else {
@@ -435,52 +447,15 @@ function QuotationsContent() {
                 <div style={{ fontSize: 11, color: '#9ca3af' }}>Scan or enter the barcode of the product</div>
               </div>
 
-              <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <label style={{ fontSize: 12, fontWeight: 700, color: '#1f2937' }}>Product (Manual Select) <span style={{ color: '#ef4444' }}>*</span></label>
-                <div style={{ position: 'relative' }} ref={dropdownRef}>
-                  <div style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: '#60a5fa' }}>
-                    <PackageSearch size={18} strokeWidth={1.5} />
-                  </div>
-                  <Input
-                    value={productSearch}
-                    onChange={e => {
-                      setProductSearch(e.target.value);
-                      setShowProductDropdown(true);
-                      if (!e.target.value) setScanOutId('');
-                    }}
-                    onFocus={() => setShowProductDropdown(true)}
-                    placeholder="Search product..."
-                    style={{ paddingLeft: 42, background: '#fff', border: '1px solid #e5e7eb' }}
-                  />
-                  {showProductDropdown && (
-                    <div style={{
-                      position: 'absolute', top: '100%', left: 0, right: 0,
-                      background: '#fff', border: '1px solid #e5e7eb', borderRadius: 8,
-                      marginTop: 4, maxHeight: 200, overflowY: 'auto', zIndex: 10,
-                      boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
-                    }}>
-                      {products.filter(p => (p.size ? `${p.name} - ${p.size}` : p.name).toLowerCase().includes(productSearch.toLowerCase())).length === 0 ? (
-                        <div style={{ padding: '10px 14px', fontSize: 13, color: '#9ca3af' }}>No products found</div>
-                      ) : (
-                        products.filter(p => (p.size ? `${p.name} - ${p.size}` : p.name).toLowerCase().includes(productSearch.toLowerCase())).map(p => (
-                          <div
-                            key={p.id}
-                            onClick={() => {
-                              setScanOutId(p.id);
-                              setProductSearch(p.size ? `${p.name} - ${p.size}` : p.name);
-                              setShowProductDropdown(false);
-                            }}
-                            style={{ padding: '10px 14px', fontSize: 14, cursor: 'pointer', borderBottom: '1px solid #f3f4f6', background: scanOutId === p.id ? '#eff6ff' : 'transparent' }}
-                            onMouseEnter={e => e.currentTarget.style.background = '#f9fafb'}
-                            onMouseLeave={e => e.currentTarget.style.background = scanOutId === p.id ? '#eff6ff' : 'transparent'}
-                          >
-                            {p.size ? `${p.name} - ${p.size}` : p.name}
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  )}
-                </div>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <ProductSizeSelector
+                  products={products}
+                  selectedProductId={scanOutId}
+                  onSelectProductId={setScanOutId}
+                  scannedGroup={scannedGroup}
+                  priceType={selectedPriceType}
+                  stockField="inscans"
+                />
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -685,77 +660,23 @@ function QuotationsContent() {
             {bill && (
               <div id="print-bill-area" className="animate-fade-up">
                 <div className="generated-bill-title" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, color: 'var(--text3)', marginBottom: 8 }}>Quotation Preview</div>
-                <div className="bill-preview" style={{ padding: 16, border: '2px solid #000', borderRadius: 8, fontFamily: "'Times New Roman', serif", color: '#000', background: '#fff' }}>
-
-                  {/* Header */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #000', paddingBottom: 12, marginBottom: 16 }}>
-                    <div>
-                      <div style={{ fontWeight: 700, fontSize: 14, textTransform: 'uppercase', letterSpacing: 1 }}>QUOTATION / ESTIMATE</div>
-                      <h1 style={{ margin: '4px 0', fontSize: 32, fontWeight: 800, letterSpacing: 1 }}>AG ENTERPRISES</h1>
-                      <div style={{ fontSize: 14, fontWeight: 600 }}>Paints & Painting Services</div>
-                      <div style={{ fontSize: 13, marginTop: 4 }}>Opp. Government Hospital, Near Union Bank, Saidapur 585221</div>
-                      <div style={{ fontSize: 13 }}>Phone: +91 86604 11135</div>
-                    </div>
-                    <div style={{ textAlign: 'right', fontSize: 14, lineHeight: 1.6 }}>
-                      <div><strong>Date:</strong> {bill.time.toLocaleDateString('en-IN', { month: '2-digit', day: '2-digit', year: 'numeric' })}</div>
-                      <div><strong>Time:</strong> {bill.time.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</div>
-                      <div style={{ marginTop: 8 }}><strong>Payment:</strong> Cash / UPI</div>
-                    </div>
-                  </div>
-
-                  {/* Customer Info */}
-                  {bill.customer && (
-                    <div style={{ marginBottom: 16, fontSize: 15 }}>
-                      <strong>Customer Name:</strong> {bill.customer} {bill.customerMobile && `(+91 ${bill.customerMobile})`}
-                    </div>
-                  )}
-
-                  {/* Table */}
-                  <table style={{ width: '100%', borderCollapse: 'collapse', border: '2px solid #000', fontSize: 14, marginBottom: 0 }}>
-                    <thead>
-                      <tr style={{ borderBottom: '2px solid #000' }}>
-                        <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center', width: 60 }}>SL.No</th>
-                        <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'left' }}>PARTICULARS</th>
-                        <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center', width: 80 }}>HSN</th>
-                        <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center', width: 80 }}>SIZE</th>
-                        <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center', width: 60 }}>QTY</th>
-                        <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'right', width: 100 }}>RATE</th>
-                        <th style={{ padding: 8, textAlign: 'right', width: 120 }}>AMOUNT (₹)</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {bill.items.map((item, idx) => (
-                        <tr key={idx} style={{ borderBottom: '1px solid #000' }}>
-                          <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center' }}>{idx + 1}</td>
-                          <td style={{ padding: 8, borderRight: '1px solid #000' }}>{item.productName}</td>
-                          <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center' }}>{item.hsn || '-'}</td>
-                          <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center' }}>{item.size || '-'}</td>
-                          <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center' }}>{item.qty}</td>
-                          <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'right' }}>{item.activePrice.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                          <td style={{ padding: 8, textAlign: 'right' }}>{item.subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                        </tr>
-                      ))}
-                      {/* Totals */}
-                      <tr style={{ borderTop: '2px solid #000' }}>
-                        <td colSpan={5} style={{ borderRight: '1px solid #000' }}></td>
-                        <td style={{ padding: 8, borderRight: '1px solid #000', fontWeight: 'bold', textAlign: 'right' }}>Subtotal:</td>
-                        <td style={{ padding: 8, textAlign: 'right' }}>{bill.subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                      </tr>
-                      <tr>
-                        <td colSpan={5} style={{ borderRight: '1px solid #000' }}></td>
-                        <td style={{ padding: 8, borderRight: '1px solid #000', fontWeight: 'bold', textAlign: 'right' }}>TAX (18%):</td>
-                        <td style={{ padding: 8, textAlign: 'right' }}>{bill.taxAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                      </tr>
-                      <tr style={{ borderTop: '2px solid #000' }}>
-                        <td colSpan={5} style={{ borderRight: '1px solid #000' }}></td>
-                        <td style={{ padding: 8, borderRight: '1px solid #000', fontWeight: 'bold', fontSize: 16, textAlign: 'right' }}>TOTAL AMOUNT:</td>
-                        <td style={{ padding: 8, fontWeight: 'bold', fontSize: 16, textAlign: 'right' }}>{bill.finalTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-
-                  {/* Footer Removed */}
-                </div>
+                <TaxInvoicePreview
+                  title="QUOTATION"
+                  invoiceNumber={bill.id ? bill.id.slice(-6).toUpperCase() : '000001'}
+                  invoiceDate={bill.time}
+                  customerName={bill.customer}
+                  customerMobile={bill.customerMobile}
+                  items={bill.items.map(item => ({
+                    productName: item.productName,
+                    size: item.size,
+                    hsn: item.hsn,
+                    qty: item.qty,
+                    rate: item.activePrice,
+                    amount: item.subtotal,
+                  }))}
+                  taxAmount={bill.taxAmount}
+                  isPaid={false}
+                />
                 <div style={{ display: 'flex', gap: 10, marginTop: 10 }} id="print-bill-buttons">
                   <Button variant="ghost" style={{ flex: 1 }} onClick={() => {
                     window.print();
@@ -828,69 +749,23 @@ function QuotationsContent() {
             </div>
             
             <div style={{ padding: 24, overflowY: 'auto', flex: 1 }} id="print-bill-area" className="modal-print-area">
-              <div className="bill-preview" style={{ padding: 16, border: '2px solid #000', borderRadius: 8, fontFamily: "'Times New Roman', serif", color: '#000', background: '#fff' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #000', paddingBottom: 12, marginBottom: 16 }}>
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: 14, textTransform: 'uppercase', letterSpacing: 1 }}>QUOTATION / ESTIMATE</div>
-                    <h1 style={{ margin: '4px 0', fontSize: 32, fontWeight: 800, letterSpacing: 1 }}>AG ENTERPRISES</h1>
-                    <div style={{ fontSize: 14, fontWeight: 600 }}>Paints & Painting Services</div>
-                    <div style={{ fontSize: 13, marginTop: 4 }}>Opp. Government Hospital, Near Union Bank, Saidapur 585221</div>
-                    <div style={{ fontSize: 13 }}>Phone: +91 86604 11135</div>
-                  </div>
-                  <div style={{ textAlign: 'right', fontSize: 14, lineHeight: 1.6 }}>
-                    <div><strong>Date:</strong> {new Date(viewQuotation.time).toLocaleDateString('en-IN', { month: '2-digit', day: '2-digit', year: 'numeric' })}</div>
-                    <div><strong>Time:</strong> {new Date(viewQuotation.time).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</div>
-                  </div>
-                </div>
-
-                {viewQuotation.customerName && (
-                  <div style={{ marginBottom: 16, fontSize: 15 }}>
-                    <strong>Customer Name:</strong> {viewQuotation.customerName} {viewQuotation.customerMobile && `(+91 ${viewQuotation.customerMobile})`}
-                  </div>
-                )}
-
-                <table style={{ width: '100%', borderCollapse: 'collapse', border: '2px solid #000', fontSize: 14, marginBottom: 0 }}>
-                  <thead>
-                    <tr style={{ borderBottom: '2px solid #000' }}>
-                      <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center', width: 60 }}>SL.No</th>
-                      <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'left' }}>PARTICULARS</th>
-                      <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center', width: 80 }}>HSN</th>
-                      <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center', width: 80 }}>SIZE</th>
-                      <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center', width: 60 }}>QTY</th>
-                      <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'right', width: 100 }}>RATE</th>
-                      <th style={{ padding: 8, textAlign: 'right', width: 120 }}>AMOUNT (₹)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {viewQuotation.items.map((item: any, idx: number) => (
-                      <tr key={idx} style={{ borderBottom: '1px solid #000' }}>
-                        <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center' }}>{idx + 1}</td>
-                        <td style={{ padding: 8, borderRight: '1px solid #000' }}>{item.productName}</td>
-                        <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center' }}>{item.hsn || '-'}</td>
-                        <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center' }}>{item.size || '-'}</td>
-                        <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center' }}>{item.qty}</td>
-                        <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'right' }}>{item.price.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                        <td style={{ padding: 8, textAlign: 'right' }}>{item.total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                      </tr>
-                    ))}
-                    <tr style={{ borderTop: '2px solid #000' }}>
-                      <td colSpan={5} style={{ borderRight: '1px solid #000' }}></td>
-                      <td style={{ padding: 8, borderRight: '1px solid #000', fontWeight: 'bold', textAlign: 'right' }}>Subtotal:</td>
-                      <td style={{ padding: 8, textAlign: 'right' }}>{(viewQuotation.totalAmount - (viewQuotation.taxAmount || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                    </tr>
-                    <tr>
-                      <td colSpan={5} style={{ borderRight: '1px solid #000' }}></td>
-                      <td style={{ padding: 8, borderRight: '1px solid #000', fontWeight: 'bold', textAlign: 'right' }}>TAX (18%):</td>
-                      <td style={{ padding: 8, textAlign: 'right' }}>{(viewQuotation.taxAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                    </tr>
-                    <tr style={{ borderTop: '2px solid #000' }}>
-                      <td colSpan={5} style={{ borderRight: '1px solid #000' }}></td>
-                      <td style={{ padding: 8, borderRight: '1px solid #000', fontWeight: 'bold', fontSize: 16, textAlign: 'right' }}>TOTAL AMOUNT:</td>
-                      <td style={{ padding: 8, fontWeight: 'bold', fontSize: 16, textAlign: 'right' }}>{viewQuotation.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+              <TaxInvoicePreview
+                title="QUOTATION"
+                invoiceNumber={viewQuotation.id ? String(viewQuotation.id).slice(-6).toUpperCase() : '000001'}
+                invoiceDate={viewQuotation.time}
+                customerName={viewQuotation.customerName}
+                customerMobile={viewQuotation.customerMobile}
+                items={viewQuotation.items.map((item: any) => ({
+                  productName: item.productName,
+                  size: item.size,
+                  hsn: item.hsn,
+                  qty: item.qty,
+                  rate: item.price,
+                  amount: item.total,
+                }))}
+                taxAmount={viewQuotation.taxAmount}
+                isPaid={false}
+              />
             </div>
 
             <div style={{ padding: '16px 24px', borderTop: '1px solid var(--border)', display: 'flex', gap: 12, background: 'var(--bg2)' }} id="print-bill-buttons">

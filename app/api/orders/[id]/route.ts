@@ -13,16 +13,21 @@ export async function PUT(req: NextRequest, { params }: any) {
 
     await dbConnect();
     const { id } = await params;
-    const { status } = await req.json();
+    const { status, paymentMethod } = await req.json();
     
-    let order = await Order.findByIdAndUpdate(id, { status }, { new: true });
+    const resolvedMethod = paymentMethod === 'UPI' ? 'UPI' : 'Cash';
+    const updatePayload: any = status === 'Paid'
+      ? { $set: { status: 'Paid', paymentMethod: resolvedMethod, paidAt: new Date() } }
+      : { $set: { status: 'Unpaid' }, $unset: { paymentMethod: '', paidAt: '' } };
+
+    let order = await Order.findByIdAndUpdate(id, updatePayload, { new: true });
     if (!order) {
-      order = await MonthlyPurchase.findByIdAndUpdate(id, { status }, { new: true });
+      order = await MonthlyPurchase.findByIdAndUpdate(id, updatePayload, { new: true });
     } else if (order.priceType === 'monthlyBundle') {
-      // Sync the status to all individual monthly purchases that belong to this bill
+      // Sync the status and paymentMethod to all individual monthly purchases that belong to this bill
       await MonthlyPurchase.updateMany(
         { billId: id },
-        { $set: { status } }
+        updatePayload
       );
     }
     

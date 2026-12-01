@@ -62,6 +62,8 @@ export async function GET(req: NextRequest) {
       taxAmount: p.taxAmount || 0,
       priceType: p.priceType,
       status: p.status,
+      paymentMethod: p.paymentMethod,
+      paidAt: p.paidAt,
       time: p.createdAt,
       isMonthlyPurchase: true,
       items: []
@@ -85,7 +87,7 @@ export async function POST(req: NextRequest) {
     if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
     await dbConnect();
-    const { productId, customerName, customerMobile, customerGst, invoiceDate, productName, size, qty, price, totalAmount, taxAmount, priceType, status, items, isFromQuotation, quotationId } = await req.json();
+    const { productId, customerName, customerMobile, customerGst, invoiceDate, productName, size, qty, price, totalAmount, taxAmount, priceType, status, paymentMethod, items, isFromQuotation, quotationId } = await req.json();
     
     if (!qty || qty <= 0) {
       return NextResponse.json({ error: 'Invalid quantity' }, { status: 400 });
@@ -148,6 +150,7 @@ export async function POST(req: NextRequest) {
       taxAmount: taxAmount || 0,
       priceType,
       status: status || 'Paid',
+      ...( (status || 'Paid') === 'Paid' ? { paymentMethod: paymentMethod === 'UPI' ? 'UPI' : 'Cash', paidAt: orderTime } : {} ),
       isFromQuotation: isFromQuotation || false,
       quotationId: quotationId || undefined,
       items: items || [],

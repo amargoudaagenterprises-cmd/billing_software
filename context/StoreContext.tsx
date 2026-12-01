@@ -1,9 +1,17 @@
 'use client';
 
 import React, { createContext, useContext, useState, useCallback, ReactNode, useEffect, useRef } from 'react';
-import { Product, ScanLogEntry, ToastState, ToastType, Vendor, Quotation, QuotationItem } from '@/types';
+import { Product, ScanLogEntry, ToastState, ToastType, Vendor, Quotation, QuotationItem, StoreSettings } from '@/types';
 
 const LOW_THRESH = 5;
+
+const DEFAULT_STORE_SETTINGS: StoreSettings = {
+  companyName: 'AG Enterprises',
+  address: 'Saidapur, Karnataka 585221, India',
+  gstin: '29GQFPP3638Q1ZT',
+  phone: '+91 86604 11135',
+  placeOfSupply: 'Karnataka (29)',
+};
 
 interface StoreContextValue {
   products: Product[];
@@ -19,6 +27,7 @@ interface StoreContextValue {
   addQuotation: (q: Partial<Quotation>) => Promise<Quotation | null>;
   deleteQuotation: (id: string) => Promise<boolean>;
   addProduct: (name: string, landingPrice: number, customerPrice: number, ppPrice: number, mrpPrice: number, qty: number, vendor: string, size?: string, hsn?: string) => Promise<Product | null>;
+  addProductsBulk: (name: string, vendor: string, variants: Array<{ size: string; hsn: string; landingPrice: number; customerPrice: number; ppPrice: number; mrpPrice: number; qty: number }>) => Promise<Product[]>;
   updateProductQty: (id: string, qty: number) => Promise<void>;
   updateProduct: (id: string, name: string, landingPrice: number, customerPrice: number, ppPrice: number, mrpPrice: number, qty: number, vendor: string, size?: string, hsn?: string) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
@@ -32,6 +41,8 @@ interface StoreContextValue {
   addScanLogLocally: (log: ScanLogEntry) => void;
   user: { name: string; email: string } | null;
   setUser: (user: { name: string; email: string } | null) => void;
+  storeSettings: StoreSettings;
+  updateStoreSettings: (settings: StoreSettings) => Promise<boolean>;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
@@ -45,6 +56,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<ToastState>({ message: '', type: 'success', visible: false });
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [user, setUser] = useState<{ name: string; email: string } | null>(null);
+  const [storeSettings, setStoreSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
   const hasFetchedData = useRef(false);
 
   useEffect(() => {
@@ -82,15 +94,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     async function fetchAppData() {
       setIsLoading(true);
       try {
-        const [prodRes, scanRes, vendRes, quotRes] = await Promise.all([
+        const [prodRes, scanRes, vendRes, quotRes, settingsRes] = await Promise.all([
           fetch('/api/products'),
           fetch('/api/scan'),
           fetch('/api/vendors'),
-          fetch('/api/quotations')
+          fetch('/api/quotations'),
+          fetch('/api/settings')
         ]);
         if (prodRes.ok) setProducts(await prodRes.json());
         if (vendRes.ok) setVendors(await vendRes.json());
         if (quotRes.ok) setQuotations(await quotRes.json());
+        if (settingsRes.ok) setStoreSettings(await settingsRes.json());
         if (scanRes.ok) {
           const logs = await scanRes.json();
           setScanLog(logs.map((l: any) => ({ ...l, time: new Date(l.time) })));
@@ -222,6 +236,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const addProductsBulk = useCallback(async (
+    name: string,
+    vendor: string,
+    variants: Array<{ size: string; hsn: string; landingPrice: number; customerPrice: number; ppPrice: number; mrpPrice: number; qty: number }>
+  ): Promise<Product[]> => {
+    try {
+      const res = await fetch('/api/products/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, vendor, variants })
+      });
+      if (res.ok) {
+        const created: Product[] = await res.json();
+        setProducts(prev => [...created.reverse(), ...prev]);
+        return created;
+      }
+      return [];
+    } catch (e) {
+      console.error(e);
+      return [];
+    }
+  }, []);
+
   const updateProductQty = useCallback(async (id: string, qty: number) => {
     try {
       const res = await fetch(`/api/products/${id}`, {
@@ -318,15 +355,38 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setScanLog(prev => [{ ...log, time: new Date(log.time) }, ...prev]);
   }, []);
 
+  const updateStoreSettings = useCallback(async (settings: StoreSettings): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(settings),
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        setStoreSettings(updated);
+        showToast('Billing settings saved successfully!', 'success');
+        return true;
+      }
+      const err = await res.json().catch(() => ({}));
+      showToast(err.error || 'Failed to save billing settings', 'error');
+      return false;
+    } catch (e) {
+      showToast('Failed to save billing settings', 'error');
+      return false;
+    }
+  }, [showToast]);
+
   return (
     <StoreContext.Provider value={{
       products, vendors, quotations, scanLog, toast, lowThresh: LOW_THRESH, isLoading,
-      addVendor, deleteVendor, fetchQuotations, addQuotation, deleteQuotation, addProduct, updateProductQty, updateProduct, deleteProduct,
+      addVendor, deleteVendor, fetchQuotations, addQuotation, deleteQuotation, addProduct, addProductsBulk, updateProductQty, updateProduct, deleteProduct,
       doInscan, doOutscan, showToast, lowProducts,
       isSidebarOpen, setIsSidebarOpen,
       setProductLocally,
       addScanLogLocally,
       user, setUser,
+      storeSettings, updateStoreSettings,
     }}>
       {children}
     </StoreContext.Provider>

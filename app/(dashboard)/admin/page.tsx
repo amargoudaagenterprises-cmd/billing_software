@@ -6,7 +6,7 @@ import { PageHeader, Card, CardHead, CardBody, Button, Field, Input } from '@/co
 import { Eye, EyeOff } from 'lucide-react';
 
 export default function AdminPage() {
-  const { showToast, user, setUser } = useStore();
+  const { showToast, user, setUser, storeSettings, updateStoreSettings } = useStore();
   
   const [name, setName] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -16,11 +16,46 @@ export default function AdminPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
 
+  const [companyName, setCompanyName] = useState(storeSettings.companyName);
+  const [address, setAddress] = useState(storeSettings.address);
+  const [gstin, setGstin] = useState(storeSettings.gstin);
+  const [phone, setPhone] = useState(storeSettings.phone);
+  const [placeOfSupply, setPlaceOfSupply] = useState(storeSettings.placeOfSupply);
+  const [isSavingBilling, setIsSavingBilling] = useState(false);
+
   useEffect(() => {
     if (user) {
       setName(user.name);
     }
   }, [user]);
+
+  useEffect(() => {
+    setCompanyName(storeSettings.companyName);
+    setAddress(storeSettings.address);
+    setGstin(storeSettings.gstin);
+    setPhone(storeSettings.phone);
+    setPlaceOfSupply(storeSettings.placeOfSupply);
+  }, [storeSettings]);
+
+  const handleSaveBillingSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!companyName.trim()) {
+      showToast('Business name is required', 'error');
+      return;
+    }
+    setIsSavingBilling(true);
+    try {
+      await updateStoreSettings({
+        companyName: companyName.trim(),
+        address: address.trim(),
+        gstin: gstin.trim().toUpperCase(),
+        phone: phone.trim(),
+        placeOfSupply: placeOfSupply.trim(),
+      });
+    } finally {
+      setIsSavingBilling(false);
+    }
+  };
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -170,6 +205,57 @@ export default function AdminPage() {
           </CardBody>
         </Card>
       </div>
+
+      <Card style={{ marginTop: 24 }}>
+        <CardHead title="Billing & Invoice Settings" />
+        <CardBody>
+          <form onSubmit={handleSaveBillingSettings} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div className="two-col-grid">
+              <Field label="Business / Store Name *">
+                <Input
+                  value={companyName}
+                  onChange={e => setCompanyName(e.target.value)}
+                  placeholder="e.g. AG Enterprises"
+                  required
+                />
+              </Field>
+              <Field label="Billing GSTIN">
+                <Input
+                  value={gstin}
+                  onChange={e => setGstin(e.target.value.toUpperCase())}
+                  placeholder="e.g. 29GQFPP3638Q1ZT"
+                />
+              </Field>
+              <Field label="Billing Phone">
+                <Input
+                  value={phone}
+                  onChange={e => setPhone(e.target.value)}
+                  placeholder="e.g. +91 86604 11135"
+                />
+              </Field>
+              <Field label="Place of Supply">
+                <Input
+                  value={placeOfSupply}
+                  onChange={e => setPlaceOfSupply(e.target.value)}
+                  placeholder="e.g. Karnataka (29)"
+                />
+              </Field>
+            </div>
+            <Field label="Billing Address">
+              <Input
+                value={address}
+                onChange={e => setAddress(e.target.value)}
+                placeholder="e.g. Saidapur, Karnataka 585221, India"
+              />
+            </Field>
+            <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+              <Button type="submit" variant="gold" disabled={isSavingBilling}>
+                {isSavingBilling ? 'Saving...' : 'Save Billing Settings'}
+              </Button>
+            </div>
+          </form>
+        </CardBody>
+      </Card>
     </div>
   );
 }

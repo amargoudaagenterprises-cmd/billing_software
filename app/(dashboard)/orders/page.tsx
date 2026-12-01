@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { PageHeader, Card, CardHead, CardBody, Table, Pill, EmptyState, tdStyle, tdMonoStyle, Pagination, Button } from '@/components/ui';
 import { useStore } from '@/context/StoreContext';
 import { DateRangeFilter, filterByDateRange } from '@/components/DateRangeFilter';
+import { TaxInvoicePreview } from '@/components/TaxInvoicePreview';
 import { Banknote, AlertTriangle } from 'lucide-react';
 
 interface Order {
@@ -11,6 +12,7 @@ interface Order {
   productId?: string;
   customerName: string;
   customerMobile: string;
+  customerGst?: string;
   productName: string;
   qty: number;
   price: number;
@@ -18,6 +20,7 @@ interface Order {
   taxAmount?: number;
   priceType?: string;
   status: string;
+  paymentMethod?: 'Cash' | 'UPI';
   time: string;
   isMonthlyPurchase?: boolean;
   isFromQuotation?: boolean;
@@ -40,23 +43,25 @@ export default function OrdersPage() {
   const [endDate, setEndDate] = useState('');
   const [sizeFilter, setSizeFilter] = useState('');
   const [vendorFilter, setVendorFilter] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const [paymentFilter, setPaymentFilter] = useState<'All' | 'Paid' | 'Unpaid'>('All');
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedBill, setSelectedBill] = useState<Order | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<{ id: string, type: 'Paid' | 'Unpaid' } | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<'Cash' | 'UPI'>('Cash');
   const itemsPerPage = 30;
   const { products, vendors, showToast, setProductLocally, addScanLogLocally } = useStore();
 
-  const handleMarkPaid = async (id: string) => {
+  const handleMarkPaid = async (id: string, method: 'Cash' | 'UPI') => {
     try {
       const res = await fetch(`/api/orders/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'Paid' })
+        body: JSON.stringify({ status: 'Paid', paymentMethod: method })
       });
       if (res.ok) {
-        setOrders(prev => prev.map(o => o._id === id ? { ...o, status: 'Paid' } : o));
-        showToast('Order marked as Paid!', 'success');
+        setOrders(prev => prev.map(o => o._id === id ? { ...o, status: 'Paid', paymentMethod: method } : o));
+        showToast(`Order marked as Paid (${method})!`, 'success');
       } else {
         showToast('Failed to mark order as paid', 'error');
       }
@@ -73,7 +78,7 @@ export default function OrdersPage() {
         body: JSON.stringify({ status: 'Unpaid' })
       });
       if (res.ok) {
-        setOrders(prev => prev.map(o => o._id === id ? { ...o, status: 'Unpaid' } : o));
+        setOrders(prev => prev.map(o => o._id === id ? { ...o, status: 'Unpaid', paymentMethod: undefined } : o));
         showToast('Order marked as Unpaid!', 'success');
       } else {
         showToast('Failed to mark order as unpaid', 'error');
@@ -115,6 +120,13 @@ export default function OrdersPage() {
       }
       const prod = products.find(p => (o.productId && p.id === o.productId) || p.name.toLowerCase() === o.productName.toLowerCase());
       return prod?.vendor && prod.vendor.toLowerCase() === targetVendor;
+    })
+    .filter(o => {
+      if (!searchQuery.trim()) return true;
+      const q = searchQuery.trim().toLowerCase();
+      const matchName = (o.customerName || '').toLowerCase().includes(q);
+      const matchMobile = (o.customerMobile || '').toLowerCase().includes(q);
+      return matchName || matchMobile;
     })
     .filter(o => {
       if (!sizeFilter) return true;
@@ -202,13 +214,23 @@ export default function OrdersPage() {
                   </select>
                 </div>
               )}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 12px', flex: '1 1 180px' }}>
+                <span style={{ color: 'var(--text3)' }}>⌕</span>
+                <input
+                  type="text"
+                  placeholder="Search customer or mobile…"
+                  value={searchQuery}
+                  onChange={e => { setSearchQuery(e.target.value); setCurrentPage(1); }}
+                  style={{ background: 'none', border: 'none', outline: 'none', fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: 'var(--text)', width: '100%' }}
+                />
+              </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 12px', flex: '1 1 120px' }}>
                 <span style={{ color: 'var(--text3)' }}>⌕</span>
                 <input
                   type="text"
                   placeholder="Filter size…"
                   value={sizeFilter}
-                  onChange={e => setSizeFilter(e.target.value)}
+                  onChange={e => { setSizeFilter(e.target.value); setCurrentPage(1); }}
                   style={{ background: 'none', border: 'none', outline: 'none', fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: 'var(--text)', width: '100%' }}
                 />
               </div>
@@ -267,8 +289,21 @@ export default function OrdersPage() {
                     )}
                   </td>
                   <td style={tdStyle}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <Pill variant={order.status === 'Paid' ? 'ok' : 'out'}>{order.status}</Pill>
+                      {order.status === 'Paid' && order.paymentMethod && (
+                        <span style={{
+                          fontSize: 11,
+                          padding: '2px 8px',
+                          borderRadius: 9999,
+                          fontWeight: 600,
+                          background: order.paymentMethod === 'UPI' ? 'var(--primary-dim)' : 'var(--bg3)',
+                          color: order.paymentMethod === 'UPI' ? 'var(--primary)' : 'var(--text2)',
+                          border: '1px solid var(--border)',
+                        }}>
+                          {order.paymentMethod}
+                        </span>
+                      )}
                       {order.isMonthlyPurchase && <Pill variant="in">Monthly Tab</Pill>}
                       {order.isFromQuotation && (
                         <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 9999, fontWeight: 600, background: 'var(--gold-light)', color: 'var(--bg)' }}>
@@ -329,11 +364,41 @@ export default function OrdersPage() {
             <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 26, letterSpacing: 1, marginBottom: 8, color: confirmDialog.type === 'Paid' ? 'var(--gold)' : 'var(--text1)' }}>
               Confirm Payment Status
             </div>
-            <div style={{ fontSize: 15, color: 'var(--text2)', marginBottom: 32, lineHeight: 1.5 }}>
+            <div style={{ fontSize: 15, color: 'var(--text2)', marginBottom: confirmDialog.type === 'Paid' ? 20 : 32, lineHeight: 1.5 }}>
               {confirmDialog.type === 'Paid' 
-                ? 'Are you sure you want to mark this order as Paid? This will update the accounting records.'
+                ? 'Select the payment method used and confirm marking this order as Paid.'
                 : 'Are you sure you want to mark this order as Unpaid? This indicates payment has not been received.'}
             </div>
+
+            {confirmDialog.type === 'Paid' && (
+              <div style={{ marginBottom: 24, textAlign: 'left' }}>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text2)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                  Payment Method
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  {(['Cash', 'UPI'] as const).map(method => (
+                    <button
+                      key={method}
+                      type="button"
+                      onClick={() => setPaymentMethod(method)}
+                      style={{
+                        padding: '10px 14px',
+                        borderRadius: 10,
+                        fontSize: 14,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        border: paymentMethod === method ? '2px solid var(--primary)' : '1px solid var(--border)',
+                        background: paymentMethod === method ? 'var(--primary-dim)' : 'var(--bg3)',
+                        color: paymentMethod === method ? 'var(--primary)' : 'var(--text2)',
+                        transition: 'all 0.15s',
+                      }}
+                    >
+                      {method === 'Cash' ? '💵 Cash' : '📱 UPI'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div style={{ display: 'flex', gap: 12 }}>
               <Button 
@@ -347,7 +412,7 @@ export default function OrdersPage() {
                 variant={confirmDialog.type === 'Paid' ? 'green' : 'red'} 
                 style={{ flex: 1, justifyContent: 'center' }} 
                 onClick={() => {
-                  if (confirmDialog.type === 'Paid') handleMarkPaid(confirmDialog.id);
+                  if (confirmDialog.type === 'Paid') handleMarkPaid(confirmDialog.id, paymentMethod);
                   else handleMarkUnpaid(confirmDialog.id);
                   setConfirmDialog(null);
                 }}
@@ -367,79 +432,34 @@ export default function OrdersPage() {
               <button onClick={() => setSelectedBill(null)} id="print-bill-buttons" style={{ background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', color: '#666' }}>×</button>
             </div>
             
-            <div className="bill-preview" style={{ padding: 0, border: 'none', boxShadow: 'none' }}>
-                  <div className="bill-preview" style={{ padding: 16, border: '2px solid #000', borderRadius: 8, fontFamily: "'Times New Roman', serif", color: '#000', background: '#fff' }}>
-                    
-                    {/* Header */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #000', paddingBottom: 12, marginBottom: 16 }}>
-                      <div>
-                        <div style={{ fontWeight: 700, fontSize: 14, textTransform: 'uppercase', letterSpacing: 1 }}>BILL / CASH MEMO</div>
-                        <h1 style={{ margin: '4px 0', fontSize: 32, fontWeight: 800, letterSpacing: 1 }}>AG ENTERPRISES</h1>
-                        <div style={{ fontSize: 14, fontWeight: 600 }}>Paints & Painting Services</div>
-                        <div style={{ fontSize: 13, marginTop: 4 }}>Opp. Government Hospital, Near Union Bank, Saidapur 585221</div>
-                        <div style={{ fontSize: 13 }}>Phone: +91 86604 11135</div>
-                      </div>
-                      <div style={{ textAlign: 'right', fontSize: 14, lineHeight: 1.6 }}>
-                        <div><strong>Date:</strong> {new Date(selectedBill.time).toLocaleDateString('en-IN', { month: '2-digit', day: '2-digit', year: 'numeric' })}</div>
-                        <div><strong>Time:</strong> {new Date(selectedBill.time).toLocaleTimeString('en-US', { hour: '2-digit', minute:'2-digit' })}</div>
-                        <div style={{ marginTop: 8 }}><strong>Payment:</strong> Cash / UPI</div>
-                      </div>
-                    </div>
-
-                    {/* Customer Info */}
-                    {selectedBill.customerName && (
-                      <div style={{ marginBottom: 16, fontSize: 15 }}>
-                        <strong>Customer Name:</strong> {selectedBill.customerName} {selectedBill.customerMobile && `(+91 ${selectedBill.customerMobile})`}
-                      </div>
-                    )}
-
-                    {/* Table */}
-                    <table style={{ width: '100%', borderCollapse: 'collapse', border: '2px solid #000', fontSize: 14, marginBottom: 0 }}>
-                      <thead>
-                        <tr style={{ borderBottom: '2px solid #000' }}>
-                          <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center', width: 60 }}>SL.No</th>
-                          <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'left' }}>PARTICULARS</th>
-                          <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center', width: 80 }}>SIZE</th>
-                          <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center', width: 60 }}>QTY</th>
-                          <th style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'right', width: 100 }}>RATE</th>
-                          <th style={{ padding: 8, textAlign: 'right', width: 120 }}>AMOUNT (₹)</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {selectedBill.items?.map((item, idx) => (
-                          <tr key={idx} style={{ borderBottom: '1px solid #000' }}>
-                            <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center' }}>{idx + 1}</td>
-                            <td style={{ padding: 8, borderRight: '1px solid #000' }}>{item.productName}</td>
-                            <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center' }}>{item.size || '-'}</td>
-                            <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'center' }}>{item.qty}</td>
-                            <td style={{ padding: 8, borderRight: '1px solid #000', textAlign: 'right' }}>{item.price.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
-                            <td style={{ padding: 8, textAlign: 'right' }}>{item.total.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
-                          </tr>
-                        ))}
-                        {/* Totals */}
-                        <tr style={{ borderTop: '2px solid #000' }}>
-                          <td colSpan={4} style={{ borderRight: '1px solid #000' }}></td>
-                          <td style={{ padding: 8, borderRight: '1px solid #000', fontWeight: 'bold', textAlign: 'right' }}>Subtotal:</td>
-                          <td style={{ padding: 8, textAlign: 'right' }}>{(selectedBill.totalAmount - (selectedBill.taxAmount || 0)).toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
-                        </tr>
-                        {(selectedBill.taxAmount || 0) > 0 && (
-                          <tr>
-                            <td colSpan={4} style={{ borderRight: '1px solid #000' }}></td>
-                            <td style={{ padding: 8, borderRight: '1px solid #000', fontWeight: 'bold', textAlign: 'right' }}>TAX (18%):</td>
-                            <td style={{ padding: 8, textAlign: 'right' }}>{(selectedBill.taxAmount || 0).toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
-                          </tr>
-                        )}
-                        <tr style={{ borderTop: '2px solid #000' }}>
-                          <td colSpan={4} style={{ borderRight: '1px solid #000' }}></td>
-                          <td style={{ padding: 8, borderRight: '1px solid #000', fontWeight: 'bold', fontSize: 16, textAlign: 'right' }}>TOTAL AMOUNT:</td>
-                          <td style={{ padding: 8, fontWeight: 'bold', fontSize: 16, textAlign: 'right' }}>{selectedBill.totalAmount.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
-                        </tr>
-                      </tbody>
-                    </table>
-
-                    {/* Footer Removed */}
-                  </div>
-            </div>
+            <TaxInvoicePreview
+              invoiceNumber={selectedBill._id.slice(-6).toUpperCase()}
+              invoiceDate={selectedBill.time}
+              customerName={selectedBill.customerName}
+              customerMobile={selectedBill.customerMobile}
+              customerGst={selectedBill.customerGst}
+              items={
+                selectedBill.items && selectedBill.items.length > 0
+                  ? selectedBill.items.map(item => ({
+                      productName: item.productName,
+                      size: item.size,
+                      hsn: products.find(p => (item.productId && p.id === item.productId) || p.name === item.productName)?.hsn || '-',
+                      qty: item.qty,
+                      rate: item.price,
+                      amount: item.total,
+                    }))
+                  : [{
+                      productName: selectedBill.productName,
+                      size: selectedBill.size,
+                      hsn: products.find(p => (selectedBill.productId && p.id === selectedBill.productId) || p.name === selectedBill.productName)?.hsn || '-',
+                      qty: selectedBill.qty,
+                      rate: selectedBill.price,
+                      amount: selectedBill.totalAmount - (selectedBill.taxAmount || 0),
+                    }]
+              }
+              taxAmount={selectedBill.taxAmount}
+              isPaid={selectedBill.status === 'Paid'}
+            />
 
             <div id="print-bill-buttons" style={{ display: 'flex', gap: 12, marginTop: 30 }}>
               <Button variant="ghost" fullWidth onClick={() => setSelectedBill(null)}>Cancel</Button>

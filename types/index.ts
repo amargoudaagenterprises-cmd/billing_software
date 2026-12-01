@@ -90,3 +90,11 @@ export interface Quotation {
   isConverted: boolean;
   items: QuotationItem[];
 }
+
+export interface StoreSettings {
+  companyName: string;
+  address: string;
+  gstin: string;
+  phone: string;
+  placeOfSupply: string;
+}

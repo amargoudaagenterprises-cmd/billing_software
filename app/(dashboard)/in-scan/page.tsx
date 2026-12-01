@@ -8,6 +8,7 @@ import {
   EmptyState, tdStyle, tdMonoStyle, Pagination
 } from '@/components/ui';
 import { DateRangeFilter, filterByDateRange } from '@/components/DateRangeFilter';
+import { ProductSizeSelector } from '@/components/ProductSizeSelector';
 
 interface Bill {
   productName: string;
@@ -41,6 +42,7 @@ export default function InScanPage() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [sizeFilter, setSizeFilter] = useState('');
+  const [scannedGroup, setScannedGroup] = useState<{ name: string; nonce: number } | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
@@ -51,6 +53,15 @@ export default function InScanPage() {
       const p = products.find(prod => String(prod.id).toLowerCase().endsWith(barcodeIdEnd));
       if (p) {
         if (type === 'in') {
+          const sameNameVariants = products.filter(
+            prod => prod.name.trim().toLowerCase() === p.name.trim().toLowerCase()
+          );
+          if (sameNameVariants.length > 1) {
+            setScannedGroup({ name: p.name.trim(), nonce: Date.now() });
+            setScanInBarcode('');
+            showToast(`${p.name} scanned — please select size`, 'info');
+            return;
+          }
           setScanInId(p.id);
           setProductSearch(p.size ? `${p.name} - ${p.size}` : p.name);
         }
@@ -152,48 +163,15 @@ export default function InScanPage() {
                   placeholder="e.g. AG-A1B2C3"
                 />
               </Field>
-              <Field label="Product (Manual Select)">
-                <div style={{ position: 'relative' }} ref={dropdownRef}>
-                  <Input
-                    value={productSearch}
-                    onChange={e => {
-                      setProductSearch(e.target.value);
-                      setShowProductDropdown(true);
-                      if (!e.target.value) setScanInId('');
-                    }}
-                    onFocus={() => setShowProductDropdown(true)}
-                    placeholder="Search product..."
-                  />
-                  {showProductDropdown && (
-                    <div style={{
-                      position: 'absolute', top: '100%', left: 0, right: 0,
-                      background: '#fff', border: '1px solid #e5e7eb', borderRadius: 8,
-                      marginTop: 4, maxHeight: 200, overflowY: 'auto', zIndex: 10,
-                      boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
-                    }}>
-                      {products.filter(p => (p.size ? `${p.name} - ${p.size}` : p.name).toLowerCase().includes(productSearch.toLowerCase())).length === 0 ? (
-                        <div style={{ padding: '10px 14px', fontSize: 13, color: '#9ca3af' }}>No products found</div>
-                      ) : (
-                        products.filter(p => (p.size ? `${p.name} - ${p.size}` : p.name).toLowerCase().includes(productSearch.toLowerCase())).map(p => (
-                          <div
-                            key={p.id}
-                            onClick={() => {
-                              setScanInId(p.id);
-                              setProductSearch(p.size ? `${p.name} - ${p.size}` : p.name);
-                              setShowProductDropdown(false);
-                            }}
-                            style={{ padding: '10px 14px', fontSize: 14, cursor: 'pointer', borderBottom: '1px solid #f3f4f6', background: scanInId === p.id ? '#eff6ff' : 'transparent' }}
-                            onMouseEnter={e => e.currentTarget.style.background = '#f9fafb'}
-                            onMouseLeave={e => e.currentTarget.style.background = scanInId === p.id ? '#eff6ff' : 'transparent'}
-                          >
-                            {p.size ? `${p.name} - ${p.size}` : p.name}
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  )}
-                </div>
-              </Field>
+              <div style={{ marginBottom: 14 }}>
+                <ProductSizeSelector
+                  products={products}
+                  selectedProductId={scanInId}
+                  onSelectProductId={setScanInId}
+                  scannedGroup={scannedGroup}
+                  stockField="qty"
+                />
+              </div>
               <Field label="Quantity to stock in">
                 <Input type="number" value={scanInQty} onChange={e => setScanInQty(e.target.value)} min={1} />
               </Field>

@@ -13,8 +13,42 @@ import {
 import BarcodeModal from '@/components/BarcodeModal';
 import { DateRangeFilter, filterByDateRange } from '@/components/DateRangeFilter';
 
+function calcPricesFromLp(lpStr: string) {
+  const lp = parseFloat(lpStr);
+  if (!lpStr || isNaN(lp)) return { cp: '', pp: '' };
+  const cp = Number((lp * 1.05).toFixed(2));
+  const pp = Number((cp * 1.15).toFixed(2));
+  return { cp: String(cp), pp: String(pp) };
+}
+
+function calcPpFromCp(cpStr: string) {
+  const cp = parseFloat(cpStr);
+  if (!cpStr || isNaN(cp)) return '';
+  return String(Number((cp * 1.15).toFixed(2)));
+}
+
+interface SizeVariantRow {
+  size: string;
+  hsn: string;
+  landingPrice: string;
+  customerPrice: string;
+  ppPrice: string;
+  mrpPrice: string;
+  qty: string;
+}
+
+const emptyVariant = (hsn = ''): SizeVariantRow => ({
+  size: '',
+  hsn,
+  landingPrice: '',
+  customerPrice: '',
+  ppPrice: '',
+  mrpPrice: '',
+  qty: '',
+});
+
 function ProductsContent() {
-  const { products, vendors, addProduct, updateProduct, deleteProduct, showToast } = useStore();
+  const { products, vendors, addProductsBulk, updateProduct, deleteProduct, showToast } = useStore();
   const searchParams = useSearchParams();
 
   const [showForm, setShowForm]   = useState(false);
@@ -27,14 +61,10 @@ function ProductsContent() {
   const itemsPerPage = 30;
   const [barcodeProduct, setBarcodeProduct] = useState<Product | null>(null);
   const [newName, setNewName]     = useState('');
-  const [newSize, setNewSize]     = useState('');
-  const [newLandingPrice, setNewLandingPrice] = useState('');
-  const [newCustomerPrice, setNewCustomerPrice] = useState('');
-  const [newPpPrice, setNewPpPrice] = useState('');
-  const [newMrpPrice, setNewMrpPrice] = useState('');
-  const [newQty, setNewQty]       = useState('');
   const [newVendor, setNewVendor] = useState('');
-  const [newHsn, setNewHsn]       = useState('');
+  const [sameHsnForAll, setSameHsnForAll] = useState(true);
+  const [variants, setVariants] = useState<SizeVariantRow[]>([emptyVariant()]);
+  const [savingBulk, setSavingBulk] = useState(false);
 
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<Product | null>(null);
@@ -63,23 +93,73 @@ function ProductsContent() {
     return               <Pill variant="ok">In stock</Pill>;
   };
 
+  const updateVariant = (idx: number, field: keyof SizeVariantRow, val: string) => {
+    setVariants(prev => prev.map((row, i) => {
+      if (field === 'hsn' && sameHsnForAll) {
+        return { ...row, hsn: val };
+      }
+      if (i !== idx) return row;
+      if (field === 'landingPrice') {
+        const { cp, pp } = calcPricesFromLp(val);
+        return { ...row, landingPrice: val, customerPrice: cp, ppPrice: pp };
+      }
+      if (field === 'customerPrice') {
+        return { ...row, customerPrice: val, ppPrice: calcPpFromCp(val) };
+      }
+      return { ...row, [field]: val };
+    }));
+  };
+
+  const handleToggleSameHsn = (checked: boolean) => {
+    setSameHsnForAll(checked);
+    if (checked && variants.length > 0) {
+      const firstHsn = variants[0].hsn;
+      setVariants(prev => prev.map(row => ({ ...row, hsn: firstHsn })));
+    }
+  };
+
   const handleAdd = async () => {
     if (!newName.trim()) { showToast('Please enter a product name', 'error'); return; }
-    const p = await addProduct(
-      newName.trim(), 
-      parseFloat(newLandingPrice) || 0, 
-      parseFloat(newCustomerPrice) || 0, 
-      parseFloat(newPpPrice) || 0, 
-      parseFloat(newMrpPrice) || 0,
-      parseInt(newQty) || 0,
-      newVendor.trim(),
-      newSize.trim(),
-      newHsn.trim()
-    );
-    setNewName(''); setNewSize(''); setNewLandingPrice(''); setNewCustomerPrice(''); setNewPpPrice(''); setNewMrpPrice(''); setNewQty(''); setNewVendor(''); setNewHsn('');
-    setShowForm(false);
-    setBarcodeProduct(p);
-    showToast('Product added & Barcode generated!', 'success');
+    if (variants.length === 0) { showToast('Add at least one size', 'error'); return; }
+    setSavingBulk(true);
+    try {
+      const payloadVariants = variants.map(v => ({
+        size: v.size.trim(),
+        hsn: v.hsn.trim(),
+        landingPrice: parseFloat(v.landingPrice) || 0,
+        customerPrice: parseFloat(v.customerPrice) || 0,
+        ppPrice: parseFloat(v.ppPrice) || 0,
+        mrpPrice: parseFloat(v.mrpPrice) || 0,
+        qty: parseInt(v.qty) || 0,
+      }));
+      const created = await addProductsBulk(newName.trim(), newVendor.trim(), payloadVariants);
+      if (created.length === 0) {
+        showToast('Failed to add products', 'error');
+        return;
+      }
+      setNewName('');
+      setNewVendor('');
+      setVariants([emptyVariant()]);
+      setShowForm(false);
+      if (created.length === 1) {
+        setBarcodeProduct(created[0]);
+        showToast('Product added & Barcode generated!', 'success');
+      } else {
+        setBarcodeProduct(created[0]);
+        showToast(`${created.length} size variants added for ${newName.trim()}!`, 'success');
+      }
+    } finally {
+      setSavingBulk(false);
+    }
+  };
+
+  const handleAddAnotherSize = (p: Product) => {
+    setNewName(p.name);
+    setNewVendor(p.vendor || '');
+    setVariants([emptyVariant(p.hsn || '')]);
+    setSameHsnForAll(true);
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const openEdit = (p: Product) => {
@@ -126,6 +206,18 @@ function ProductsContent() {
     return matchName && matchSize && matchVendor && matchDate;
   });
 
+  // Canonical barcode per product name (earliest created variant so barcode stays stable when adding new sizes)
+  const getGroupBarcodeInfo = (product: Product) => {
+    const key = product.name.trim().toLowerCase();
+    const sameNameVariants = products.filter(p => p.name.trim().toLowerCase() === key);
+    // products are sorted newest-first, so the last element is the earliest created canonical variant
+    const canonicalProduct = sameNameVariants[sameNameVariants.length - 1] || product;
+    const sizes = sameNameVariants.map(p => p.size || 'Standard');
+    return { canonicalProduct, sizes };
+  };
+
+  const barcodeInfo = barcodeProduct ? getGroupBarcodeInfo(barcodeProduct) : null;
+
   const totalPages = Math.ceil(filtered.length / itemsPerPage);
   const paginatedData = filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
@@ -147,32 +239,12 @@ function ProductsContent() {
           borderRadius: 'var(--radius-lg)', padding: 24, marginBottom: 20,
         }}>
           <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 20, letterSpacing: 1, color: 'var(--gold-light)', marginBottom: 18 }}>
-            New Product Entry
+            New Product Entry (Multi-Size)
           </div>
-          <div className="product-form-grid">
-            <Field label="Product Name">
-              <Input value={newName} onChange={e => setNewName(e.target.value)} placeholder="e.g. Asian Paints Apex Emulsion 20L" />
-            </Field>
-            <Field label="HSN Code (Optional)">
-              <Input type="text" value={newHsn} onChange={e => setNewHsn(e.target.value)} placeholder="e.g. 3209" />
-            </Field>
-            <Field label="Size">
-              <Input type="text" value={newSize} onChange={e => setNewSize(e.target.value)} placeholder="e.g. 1L, 500g" />
-            </Field>
-            <Field label="Landing Price (₹)">
-              <Input type="number" value={newLandingPrice} onChange={e => setNewLandingPrice(e.target.value)} placeholder="2000" />
-            </Field>
-            <Field label="Customer Price (₹)">
-              <Input type="number" value={newCustomerPrice} onChange={e => setNewCustomerPrice(e.target.value)} placeholder="2450" />
-            </Field>
-            <Field label="PP Price (₹)">
-              <Input type="number" value={newPpPrice} onChange={e => setNewPpPrice(e.target.value)} placeholder="2200" />
-            </Field>
-            <Field label="MRP Price (₹)">
-              <Input type="number" value={newMrpPrice} onChange={e => setNewMrpPrice(e.target.value)} placeholder="3000" />
-            </Field>
-            <Field label="Quantity">
-              <Input type="number" value={newQty} onChange={e => setNewQty(e.target.value)} placeholder="50" />
+
+          <div className="two-col-grid" style={{ marginBottom: 18 }}>
+            <Field label="Product Name *">
+              <Input value={newName} onChange={e => setNewName(e.target.value)} placeholder="e.g. G-Brown / Asian Paints Apex" />
             </Field>
             <Field label="Vendor (Optional)">
               <Select value={newVendor} onChange={e => setNewVendor(e.target.value)}>
@@ -183,8 +255,135 @@ function ProductsContent() {
               </Select>
             </Field>
           </div>
-          <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
-            <Button variant="gold" onClick={handleAdd}>Add & Generate Barcode</Button>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)', textTransform: 'uppercase', letterSpacing: 0.8 }}>
+                Sizes & Pricing ({variants.length} {variants.length === 1 ? 'size' : 'sizes'})
+              </div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 500, color: 'var(--text2)', cursor: 'pointer', userSelect: 'none' }}>
+                <input
+                  type="checkbox"
+                  checked={sameHsnForAll}
+                  onChange={e => handleToggleSameHsn(e.target.checked)}
+                  style={{ width: 15, height: 15, accentColor: 'var(--primary)', cursor: 'pointer' }}
+                />
+                Same HSN for all sizes
+              </label>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setVariants(prev => [...prev, emptyVariant(sameHsnForAll ? (prev[0]?.hsn || '') : '')])}
+            >
+              + Add Another Size
+            </Button>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {variants.map((v, idx) => (
+              <div
+                key={idx}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(115px, 1fr))',
+                  gap: 12,
+                  padding: '16px 18px',
+                  borderRadius: 12,
+                  background: '#ffffff',
+                  border: '1px solid #cbd5e1',
+                  boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
+                  alignItems: 'end',
+                }}
+              >
+                <Field label={`Size ${idx + 1}`}>
+                  <Input
+                    type="text"
+                    value={v.size}
+                    onChange={e => updateVariant(idx, 'size', e.target.value)}
+                    placeholder="e.g. 50ML, 1L"
+                    style={{ background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a' }}
+                  />
+                </Field>
+                <Field label={sameHsnForAll && idx > 0 ? 'HSN (Synced)' : 'HSN Code'}>
+                  <Input
+                    type="text"
+                    value={v.hsn}
+                    onChange={e => updateVariant(idx, 'hsn', e.target.value)}
+                    placeholder="e.g. 3209"
+                    disabled={sameHsnForAll && idx > 0}
+                    style={{
+                      background: sameHsnForAll && idx > 0 ? '#f1f5f9' : '#ffffff',
+                      border: '1px solid #cbd5e1',
+                      color: '#0f172a',
+                    }}
+                  />
+                </Field>
+                <Field label="LP (₹)">
+                  <Input
+                    type="number"
+                    value={v.landingPrice}
+                    onChange={e => updateVariant(idx, 'landingPrice', e.target.value)}
+                    placeholder="2000"
+                    style={{ background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a' }}
+                  />
+                </Field>
+                <Field label="CP +5% (₹)">
+                  <Input
+                    type="number"
+                    value={v.customerPrice}
+                    onChange={e => updateVariant(idx, 'customerPrice', e.target.value)}
+                    placeholder="2100"
+                    style={{ background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a' }}
+                  />
+                </Field>
+                <Field label="PP +15% (₹)">
+                  <Input
+                    type="number"
+                    value={v.ppPrice}
+                    onChange={e => updateVariant(idx, 'ppPrice', e.target.value)}
+                    placeholder="2415"
+                    style={{ background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a' }}
+                  />
+                </Field>
+                <Field label="MRP (₹)">
+                  <Input
+                    type="number"
+                    value={v.mrpPrice}
+                    onChange={e => updateVariant(idx, 'mrpPrice', e.target.value)}
+                    placeholder="3000"
+                    style={{ background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a' }}
+                  />
+                </Field>
+                <Field label="Qty">
+                  <Input
+                    type="number"
+                    value={v.qty}
+                    onChange={e => updateVariant(idx, 'qty', e.target.value)}
+                    placeholder="50"
+                    style={{ background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a' }}
+                  />
+                </Field>
+                {variants.length > 1 && (
+                  <div style={{ marginBottom: 14 }}>
+                    <Button
+                      variant="red"
+                      size="sm"
+                      onClick={() => setVariants(prev => prev.filter((_, i) => i !== idx))}
+                      fullWidth
+                    >
+                      ✕ Remove
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
+            <Button variant="gold" onClick={handleAdd} disabled={savingBulk}>
+              {savingBulk ? 'Saving...' : `Save ${variants.length > 1 ? `All ${variants.length} Sizes` : 'Product'} & Barcode`}
+            </Button>
             <Button variant="ghost" onClick={() => setShowForm(false)}>Cancel</Button>
           </div>
         </div>
@@ -270,6 +469,7 @@ function ProductsContent() {
                     </td>
                     <td style={tdStyle}>
                       <div style={{ display: 'flex', gap: 6 }}>
+                        <Button variant="ghost" size="sm" onClick={() => handleAddAnotherSize(p)}>+ Size</Button>
                         <Button variant="ghost" size="sm" onClick={() => openEdit(p)}>✎</Button>
                         <Button variant="red" size="sm" onClick={() => handleDelete(p)}>✕</Button>
                       </div>
@@ -285,9 +485,10 @@ function ProductsContent() {
         </CardBody>
       </Card>
 
-      {barcodeProduct && typeof document !== 'undefined' && createPortal(
+      {barcodeProduct && barcodeInfo && typeof document !== 'undefined' && createPortal(
         <BarcodeModal
-          product={barcodeProduct}
+          product={barcodeInfo.canonicalProduct}
+          sizes={barcodeInfo.sizes}
           onClose={() => setBarcodeProduct(null)}
           onPrint={() => showToast('Barcode sent to printer', 'info')}
         />,
@@ -322,13 +523,31 @@ function ProductsContent() {
               <Field label="Size">
                 <Input type="text" value={editSize} onChange={e => setEditSize(e.target.value)} />
               </Field>
-              <Field label="Landing Price (₹)">
-                <Input type="number" value={editLandingPrice} onChange={e => setEditLandingPrice(e.target.value)} />
+              <Field label="Landing Price (LP ₹)">
+                <Input
+                  type="number"
+                  value={editLandingPrice}
+                  onChange={e => {
+                    const val = e.target.value;
+                    setEditLandingPrice(val);
+                    const { cp, pp } = calcPricesFromLp(val);
+                    setEditCustomerPrice(cp);
+                    setEditPpPrice(pp);
+                  }}
+                />
               </Field>
-              <Field label="Customer Price (₹)">
-                <Input type="number" value={editCustomerPrice} onChange={e => setEditCustomerPrice(e.target.value)} />
+              <Field label="Customer Price (CP +5% ₹)">
+                <Input
+                  type="number"
+                  value={editCustomerPrice}
+                  onChange={e => {
+                    const val = e.target.value;
+                    setEditCustomerPrice(val);
+                    setEditPpPrice(calcPpFromCp(val));
+                  }}
+                />
               </Field>
-              <Field label="PP Price (₹)">
+              <Field label="PP Price (PP +15% ₹)">
                 <Input type="number" value={editPpPrice} onChange={e => setEditPpPrice(e.target.value)} />
               </Field>
               <Field label="MRP Price (₹)">

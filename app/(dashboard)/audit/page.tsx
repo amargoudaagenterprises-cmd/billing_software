@@ -102,8 +102,12 @@ export default function AuditPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [audits, setAudits] = useState<any[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
+  const [auditProdPage, setAuditProdPage] = useState(1);
+  const [lowStockPage, setLowStockPage] = useState(1);
   const [currentModalPage, setCurrentModalPage] = useState(1);
   const modalItemsPerPage = 10;
+  const auditProdPerPage = 15;
+  const lowStockPerPage = 10;
 
   useEffect(() => {
     fetch('/api/audit')
@@ -233,26 +237,53 @@ export default function AuditPage() {
         <Card>
           <CardHead title="⚠ Low-stock Notifications" />
           <CardBody>
-            {lowProducts.length === 0
-              ? <EmptyState icon="✓" message="No low-stock alerts. Great job!" />
-              : lowProducts.map(p => <NotifItem key={p.id} name={p.name} qty={p.qty} lowThresh={lowThresh} />)
-            }
+            {lowProducts.length === 0 ? (
+              <EmptyState icon="✓" message="No low-stock alerts. Great job!" />
+            ) : (
+              <>
+                {lowProducts
+                  .slice((lowStockPage - 1) * lowStockPerPage, lowStockPage * lowStockPerPage)
+                  .map(p => <NotifItem key={p.id} name={p.name} qty={p.qty} lowThresh={lowThresh} />)}
+                {Math.ceil(lowProducts.length / lowStockPerPage) > 1 && (
+                  <Pagination
+                    currentPage={lowStockPage}
+                    totalPages={Math.ceil(lowProducts.length / lowStockPerPage)}
+                    onPageChange={setLowStockPage}
+                  />
+                )}
+              </>
+            )}
           </CardBody>
         </Card>
 
         <Card>
           <CardHead title="Inventory Audit — Remaining vs Sold" />
           <CardBody style={{ padding: 0, paddingTop: 4 }}>
-            <Table headers={['Product', 'Remaining', 'Sold', 'Status']}>
-              {products.map(p => (
-                <tr key={p.id}>
-                  <td style={{ ...tdStyle, fontSize: 12.5, fontWeight: 500 }}>{p.name}</td>
-                  <td style={tdMonoStyle}>{p.qty}</td>
-                  <td style={tdMonoStyle}>{p.outscans}</td>
-                  <td style={tdStyle}>{stockStatus(p)}</td>
-                </tr>
-              ))}
-            </Table>
+            {products.length === 0 ? (
+              <EmptyState message="No products found" />
+            ) : (
+              <>
+                <Table headers={['Product', 'Remaining', 'Sold', 'Status']}>
+                  {products
+                    .slice((auditProdPage - 1) * auditProdPerPage, auditProdPage * auditProdPerPage)
+                    .map(p => (
+                      <tr key={p.id}>
+                        <td style={{ ...tdStyle, fontSize: 12.5, fontWeight: 500 }}>{p.name}</td>
+                        <td style={tdMonoStyle}>{p.qty}</td>
+                        <td style={tdMonoStyle}>{p.outscans}</td>
+                        <td style={tdStyle}>{stockStatus(p)}</td>
+                      </tr>
+                    ))}
+                </Table>
+                {Math.ceil(products.length / auditProdPerPage) > 1 && (
+                  <Pagination
+                    currentPage={auditProdPage}
+                    totalPages={Math.ceil(products.length / auditProdPerPage)}
+                    onPageChange={setAuditProdPage}
+                  />
+                )}
+              </>
+            )}
           </CardBody>
         </Card>
       </div>

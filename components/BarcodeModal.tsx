@@ -8,11 +8,12 @@ import { useEffect, useState } from 'react';
 
 interface BarcodeModalProps {
   product: Product | null;
+  sizes?: string[];
   onClose: () => void;
   onPrint?: () => void;
 }
 
-export default function BarcodeModal({ product, onClose, onPrint }: BarcodeModalProps) {
+export default function BarcodeModal({ product, sizes, onClose, onPrint }: BarcodeModalProps) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -51,6 +52,11 @@ export default function BarcodeModal({ product, onClose, onPrint }: BarcodeModal
           <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 26, letterSpacing: 1, marginBottom: 4 }}>
             {product.name}
           </div>
+          {sizes && sizes.length > 0 && (
+            <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 12 }}>
+              Sizes: {sizes.filter(Boolean).join(', ') || 'Standard'}
+            </div>
+          )}
 
           {/* Barcode Display */}
           <div style={{ background: '#fff', borderRadius: 12, padding: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12, overflow: 'hidden' }}>

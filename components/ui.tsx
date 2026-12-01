@@ -107,17 +107,30 @@ export function StatCard({
 }: {
   icon: ReactNode; value: string | number; label: string; trend?: string; accentColor?: string; valueColor?: string;
 }) {
+  const len = String(value).length;
+  const dynamicFontSize = len >= 14 ? 22 : len >= 11 ? 26 : len >= 8 ? 30 : 32;
+
   return (
     <div style={{
       background: 'var(--bg2)', border: '1px solid var(--border)',
-      borderRadius: 'var(--radius-lg)', padding: '22px 24px',
+      borderRadius: 'var(--radius-lg)', padding: '20px 22px',
       position: 'relative', overflow: 'hidden',
       boxShadow: '0 4px 20px rgba(0, 0, 0, 0.02)',
+      minWidth: 0,
     }}>
-      <div style={{ width: 36, height: 36, borderRadius: 8, background: `color-mix(in srgb, ${accentColor} 12%, transparent)`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17, marginBottom: 14 }}>
+      <div style={{ width: 36, height: 36, borderRadius: 8, background: `color-mix(in srgb, ${accentColor} 12%, transparent)`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17, marginBottom: 12 }}>
         {icon}
       </div>
-      <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 38, letterSpacing: 1, lineHeight: 1, color: valueColor || 'var(--text)' }}>
+      <div style={{
+        fontFamily: "'Bebas Neue', sans-serif",
+        fontSize: dynamicFontSize,
+        letterSpacing: 0.8,
+        lineHeight: 1.1,
+        color: valueColor || 'var(--text)',
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+      }}>
         {value}
       </div>
       <div style={{ fontSize: 12, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: 1, marginTop: 4 }}>{label}</div>

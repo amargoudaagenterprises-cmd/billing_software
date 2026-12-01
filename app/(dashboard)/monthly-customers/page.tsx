@@ -1,24 +1,30 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { Suspense, useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { MonthlyCustomer } from '@/types';
 import { PageHeader, Card, CardHead, CardBody, Button, Table, Field, Input, EmptyState, tdStyle, tdMonoStyle } from '@/components/ui';
 import { useStore } from '@/context/StoreContext';
 import { DateRangeFilter, filterByDateRange } from '@/components/DateRangeFilter';
 
-export default function MonthlyCustomersPage() {
+function MonthlyCustomersContent() {
   const { showToast } = useStore();
+  const searchParams = useSearchParams();
   const [customers, setCustomers] = useState<MonthlyCustomer[]>([]);
   const [loading, setLoading] = useState(true);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   
-  const [showAdd, setShowAdd] = useState(false);
+  const [showAdd, setShowAdd] = useState(searchParams.get('add') === 'true');
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
   const [address, setAddress] = useState('');
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setShowAdd(searchParams.get('add') === 'true');
+  }, [searchParams]);
 
   useEffect(() => {
     fetchCustomers();
@@ -158,5 +164,13 @@ export default function MonthlyCustomersPage() {
       );
       })()}
     </div>
+  );
+}
+
+export default function MonthlyCustomersPage() {
+  return (
+    <Suspense fallback={<div style={{ padding: 40, textAlign: 'center', color: 'var(--text3)' }}>Loading customers...</div>}>
+      <MonthlyCustomersContent />
+    </Suspense>
   );
 }

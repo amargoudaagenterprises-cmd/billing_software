@@ -11,6 +11,8 @@ export interface IMonthlyPurchase extends Document {
   total: number;
   taxAmount?: number;
   status: 'Unpaid' | 'Paid';
+  paymentMethod?: 'Cash' | 'UPI';
+  paidAt?: Date;
   billId?: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -27,6 +29,8 @@ const MonthlyPurchaseSchema: Schema = new Schema({
   total: { type: Number, required: true },
   taxAmount: { type: Number, required: false, default: 0 },
   status: { type: String, enum: ['Unpaid', 'Paid'], default: 'Unpaid', required: true },
+  paymentMethod: { type: String, enum: ['Cash', 'UPI'], required: false },
+  paidAt: { type: Date, required: false },
   billId: { type: mongoose.Schema.Types.ObjectId, ref: 'Order', required: false },
 }, { timestamps: true });
 
