@@ -66,6 +66,8 @@ export async function POST(req: NextRequest, { params }: any) {
       items: unpaidPurchases.map(p => ({
         productId: p.productId,
         productName: p.productName,
+        size: p.size || '',
+        color: p.color || '',
         qty: p.qty,
         price: p.price,
         total: p.total,

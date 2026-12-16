@@ -28,6 +28,7 @@ export async function POST(req: NextRequest) {
     const product = await Product.create({
       name: body.name,
       size: body.size || '',
+      color: body.color || '',
       price: body.customerPrice || body.price || 0,
       landingPrice: body.landingPrice || 0,
       customerPrice: body.customerPrice || 0,

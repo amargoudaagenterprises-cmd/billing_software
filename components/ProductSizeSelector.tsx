@@ -223,9 +223,10 @@ export function ProductSizeSelector({
               {activeGroup.variants.map(v => {
                 const activePrice = v[priceType] ?? v.price ?? 0;
                 const stock = stockField === 'qty' ? v.qty : v.inscans;
+                const variantLabel = [v.size || 'Standard', v.color].filter(Boolean).join(' · ');
                 return (
                   <option key={v.id} value={v.id}>
-                    {v.size || 'Standard'} — ₹{activePrice.toLocaleString('en-IN')} (Stock: {stock})
+                    {variantLabel} — ₹{activePrice.toLocaleString('en-IN')} (Stock: {stock})
                   </option>
                 );
               })}
@@ -248,6 +249,7 @@ export function ProductSizeSelector({
           fontSize: 12.5,
           color: '#334155',
         }}>
+          {selectedProduct.color && <span><strong>Color:</strong> {selectedProduct.color}</span>}
           <span><strong>Size:</strong> {selectedProduct.size || 'Standard'}</span>
           <span><strong>LP:</strong> ₹{(selectedProduct.landingPrice || 0).toLocaleString('en-IN')}</span>
           <span><strong>CP:</strong> ₹{(selectedProduct.customerPrice || 0).toLocaleString('en-IN')}</span>

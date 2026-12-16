@@ -26,10 +26,10 @@ interface StoreContextValue {
   fetchQuotations: () => Promise<void>;
   addQuotation: (q: Partial<Quotation>) => Promise<Quotation | null>;
   deleteQuotation: (id: string) => Promise<boolean>;
-  addProduct: (name: string, landingPrice: number, customerPrice: number, ppPrice: number, mrpPrice: number, qty: number, vendor: string, size?: string, hsn?: string) => Promise<Product | null>;
-  addProductsBulk: (name: string, vendor: string, variants: Array<{ size: string; hsn: string; landingPrice: number; customerPrice: number; ppPrice: number; mrpPrice: number; qty: number }>) => Promise<Product[]>;
+  addProduct: (name: string, landingPrice: number, customerPrice: number, ppPrice: number, mrpPrice: number, qty: number, vendor: string, size?: string, hsn?: string, color?: string) => Promise<Product | null>;
+  addProductsBulk: (name: string, vendor: string, variants: Array<{ size: string; color?: string; hsn: string; landingPrice: number; customerPrice: number; ppPrice: number; mrpPrice: number; qty: number }>) => Promise<Product[]>;
   updateProductQty: (id: string, qty: number) => Promise<void>;
-  updateProduct: (id: string, name: string, landingPrice: number, customerPrice: number, ppPrice: number, mrpPrice: number, qty: number, vendor: string, size?: string, hsn?: string) => Promise<void>;
+  updateProduct: (id: string, name: string, landingPrice: number, customerPrice: number, ppPrice: number, mrpPrice: number, qty: number, vendor: string, size?: string, hsn?: string, color?: string) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
   doInscan: (productId: string, qty: number) => Promise<void>;
   doOutscan: (productId: string, qty: number, customer: string) => Promise<{ product: Product; qty: number; customer: string } | null>;
@@ -217,12 +217,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, [showToast]);
 
-  const addProduct = useCallback(async (name: string, landingPrice: number, customerPrice: number, ppPrice: number, mrpPrice: number, qty: number, vendor: string, size?: string, hsn?: string): Promise<Product | null> => {
+  const addProduct = useCallback(async (name: string, landingPrice: number, customerPrice: number, ppPrice: number, mrpPrice: number, qty: number, vendor: string, size?: string, hsn?: string, color?: string): Promise<Product | null> => {
     try {
       const res = await fetch('/api/products', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, size, landingPrice, customerPrice, ppPrice, mrpPrice, qty, vendor, hsn })
+        body: JSON.stringify({ name, size, color, landingPrice, customerPrice, ppPrice, mrpPrice, qty, vendor, hsn })
       });
       if (res.ok) {
         const p = await res.json();
@@ -239,7 +239,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const addProductsBulk = useCallback(async (
     name: string,
     vendor: string,
-    variants: Array<{ size: string; hsn: string; landingPrice: number; customerPrice: number; ppPrice: number; mrpPrice: number; qty: number }>
+    variants: Array<{ size: string; color?: string; hsn: string; landingPrice: number; customerPrice: number; ppPrice: number; mrpPrice: number; qty: number }>
   ): Promise<Product[]> => {
     try {
       const res = await fetch('/api/products/bulk', {
@@ -275,12 +275,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const updateProduct = useCallback(async (id: string, name: string, landingPrice: number, customerPrice: number, ppPrice: number, mrpPrice: number, qty: number, vendor: string, size?: string, hsn?: string) => {
+  const updateProduct = useCallback(async (id: string, name: string, landingPrice: number, customerPrice: number, ppPrice: number, mrpPrice: number, qty: number, vendor: string, size?: string, hsn?: string, color?: string) => {
     try {
       const res = await fetch(`/api/products/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, size, landingPrice, customerPrice, ppPrice, mrpPrice, qty, vendor, hsn })
+        body: JSON.stringify({ name, size, color, landingPrice, customerPrice, ppPrice, mrpPrice, qty, vendor, hsn })
       });
       if (res.ok) {
         const updated = await res.json();

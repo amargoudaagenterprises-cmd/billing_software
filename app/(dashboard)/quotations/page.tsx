@@ -17,6 +17,7 @@ interface CartItem {
   productId: string;
   productName: string;
   size?: string;
+  color?: string;
   qty: number;
   activePrice: number;
   priceType: 'customerPrice' | 'landingPrice' | 'ppPrice' | 'mrpPrice';
@@ -168,6 +169,7 @@ function QuotationsContent() {
         productId,
         productName: selectedProduct.name,
         size: selectedProduct.size || '',
+        color: selectedProduct.color || '',
         qty: newQty,
         activePrice,
         priceType,
@@ -669,6 +671,7 @@ function QuotationsContent() {
                   items={bill.items.map(item => ({
                     productName: item.productName,
                     size: item.size,
+                    color: item.color,
                     hsn: item.hsn,
                     qty: item.qty,
                     rate: item.activePrice,
@@ -758,6 +761,7 @@ function QuotationsContent() {
                 items={viewQuotation.items.map((item: any) => ({
                   productName: item.productName,
                   size: item.size,
+                  color: item.color,
                   hsn: item.hsn,
                   qty: item.qty,
                   rate: item.price,

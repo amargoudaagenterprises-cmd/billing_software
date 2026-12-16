@@ -44,6 +44,7 @@ export async function POST(req: NextRequest, { params }: any) {
       await ScanLog.create({
         product: product.name,
         size: product.size || '',
+        color: product.color || '',
         type: 'out',
         qty,
         customer: `Monthly Tab: ${customer.name}`,
@@ -60,6 +61,7 @@ export async function POST(req: NextRequest, { params }: any) {
         productId,
         productName: product.name,
         size: product.size || '',
+        color: product.color || '',
         qty,
         priceType,
         price: activePrice,

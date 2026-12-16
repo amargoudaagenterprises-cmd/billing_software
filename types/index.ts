@@ -2,6 +2,7 @@ export interface Product {
   id: string;
   name: string;
   size?: string;
+  color?: string;
   price: number;
   landingPrice: number;
   customerPrice: number;
@@ -21,6 +22,7 @@ export interface ScanLogEntry {
   time: string | Date;
   product: string;
   size?: string;
+  color?: string;
   type: 'in' | 'out';
   qty: number;
   customer: string;
@@ -51,6 +53,7 @@ export interface MonthlyPurchase {
   productId: string;
   productName: string;
   size?: string;
+  color?: string;
   qty: number;
   priceType: string;
   price: number;
@@ -73,6 +76,7 @@ export interface QuotationItem {
   productId?: string;
   productName: string;
   size?: string;
+  color?: string;
   qty: number;
   price: number;
   total: number;

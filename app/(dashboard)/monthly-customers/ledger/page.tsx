@@ -14,6 +14,7 @@ interface PendingItem {
   productId: string;
   productName: string;
   size?: string;
+  color?: string;
   qty: number;
   activePrice: number;
   priceType: 'customerPrice' | 'landingPrice' | 'ppPrice' | 'mrpPrice';
@@ -158,6 +159,7 @@ function CustomerLedgerContent() {
         productId,
         productName: selectedProduct.name,
         size: selectedProduct.size || '',
+        color: selectedProduct.color || '',
         qty: newQty,
         activePrice,
         priceType,
@@ -544,6 +546,7 @@ function CustomerLedgerContent() {
                     items={generatedBill.purchases.map((purchase: any) => ({
                       productName: purchase.productName,
                       size: purchase.size,
+                      color: purchase.color || products.find(p => p.id === purchase.productId)?.color || '',
                       hsn: products.find(p => p.id === purchase.productId)?.hsn || '-',
                       qty: purchase.qty,
                       rate: purchase.price,
@@ -665,6 +668,7 @@ function CustomerLedgerContent() {
                   items={selectedHistoricalBill.map(item => ({
                     productName: item.productName,
                     size: item.size,
+                    color: item.color || products.find(p => p.id === item.productId)?.color || '',
                     hsn: products.find(p => p.id === item.productId)?.hsn || '-',
                     qty: item.qty,
                     rate: item.price,

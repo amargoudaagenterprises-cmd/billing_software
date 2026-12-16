@@ -56,6 +56,7 @@ export async function GET(req: NextRequest) {
       customerGst: p.customerId ? p.customerId.gstin : '',
       productName: p.productName,
       size: p.size || '',
+      color: p.color || '',
       qty: p.qty,
       price: p.price,
       totalAmount: p.total + (p.taxAmount || 0),
@@ -87,7 +88,7 @@ export async function POST(req: NextRequest) {
     if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
     await dbConnect();
-    const { productId, customerName, customerMobile, customerGst, invoiceDate, productName, size, qty, price, totalAmount, taxAmount, priceType, status, paymentMethod, items, isFromQuotation, quotationId } = await req.json();
+    const { productId, customerName, customerMobile, customerGst, invoiceDate, productName, size, color, qty, price, totalAmount, taxAmount, priceType, status, paymentMethod, items, isFromQuotation, quotationId } = await req.json();
     
     if (!qty || qty <= 0) {
       return NextResponse.json({ error: 'Invalid quantity' }, { status: 400 });
@@ -144,6 +145,7 @@ export async function POST(req: NextRequest) {
       customerGst,
       productName,
       size,
+      color: color || '',
       qty,
       price,
       totalAmount: expectedTotalAmount,

@@ -6,6 +6,7 @@ import { useStore } from '@/context/StoreContext';
 export interface TaxInvoiceItem {
   productName: string;
   size?: string;
+  color?: string;
   hsn?: string;
   qty: number;
   rate: number;
@@ -199,9 +200,13 @@ export function TaxInvoicePreview({
                 </td>
                 <td style={{ padding: '8px', borderRight: '1px solid #6b7280', verticalAlign: 'top' }}>
                   <div style={{ fontWeight: 500 }}>{item.productName}</div>
-                  {item.size && (
+                  {(item.color || item.size) && (
                     <div style={{ fontSize: 11, color: '#4b5563', marginTop: 2 }}>
-                      Size: {item.size}
+                      {item.color && item.size
+                        ? `${item.color}  |  Size: ${item.size}`
+                        : item.color
+                          ? item.color
+                          : `Size: ${item.size}`}
                     </div>
                   )}
                 </td>

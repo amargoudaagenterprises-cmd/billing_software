@@ -18,6 +18,7 @@ interface CartItem {
   productId: string;
   productName: string;
   size?: string;
+  color?: string;
   qty: number;
   activePrice: number;
   priceType: 'customerPrice' | 'landingPrice' | 'ppPrice' | 'mrpPrice';
@@ -170,6 +171,7 @@ function OutScanContent() {
         productId,
         productName: selectedProduct.name,
         size: selectedProduct.size || '',
+        color: selectedProduct.color || '',
         qty: newQty,
         activePrice,
         priceType,
@@ -283,6 +285,7 @@ function OutScanContent() {
               productId: item.productId,
               productName: item.productName,
               size: item.size || '',
+              color: item.color || '',
               qty: item.qty,
               price: item.activePrice,
               total: item.subtotal,
@@ -671,6 +674,7 @@ function OutScanContent() {
                     <thead>
                       <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left', color: 'var(--text3)' }}>
                         <th style={{ padding: '6px 4px' }}>Item</th>
+                        <th style={{ padding: '6px 4px' }}>Color</th>
                         <th style={{ padding: '6px 4px' }}>Size</th>
                         <th style={{ padding: '6px 4px' }}>Qty</th>
                         <th style={{ padding: '6px 4px' }}>Pricing</th>
@@ -692,6 +696,9 @@ function OutScanContent() {
                                 return <span style={{ marginLeft: 6, color: isLow ? 'var(--red)' : 'var(--text3)', fontWeight: isLow ? 600 : 400 }}>({stock} left in stock)</span>;
                               })()}
                             </div>
+                          </td>
+                          <td style={{ padding: '8px 4px', color: 'var(--text)' }}>
+                            <div style={{ fontWeight: 500 }}>{item.color || '-'}</div>
                           </td>
                           <td style={{ padding: '8px 4px', color: 'var(--text)' }}>
                             <div style={{ fontWeight: 500 }}>{item.size || '-'}</div>
@@ -787,6 +794,7 @@ function OutScanContent() {
                   items={bill.items.map(item => ({
                     productName: item.productName,
                     size: item.size,
+                    color: item.color,
                     hsn: item.hsn,
                     qty: item.qty,
                     rate: item.activePrice,
@@ -881,12 +889,15 @@ function OutScanContent() {
             {scanLog.length === 0
               ? <EmptyState message="No scan activity yet" />
               : (
-                <Table headers={['Date', 'Time', 'Product', 'Size', 'Vendor', 'Type', 'Qty', 'Customer']}>
+                <Table headers={['Date', 'Time', 'Product', 'Color', 'Size', 'Vendor', 'Type', 'Qty', 'Customer']}>
                   {paginatedScans.map((s, i) => (
                     <tr key={i}>
                       <td style={tdMonoStyle}>{new Date(s.time).toLocaleDateString('en-IN')}</td>
                       <td style={tdMonoStyle}>{new Date(s.time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</td>
                       <td style={{ ...tdStyle, fontWeight: 500 }}>{s.product}</td>
+                      <td style={tdStyle}>
+                        {s.color || products.find(p => (p.name === s.product || p.id === s.product) && (!s.size || p.size === s.size))?.color || '-'}
+                      </td>
                       <td style={tdStyle}>{s.size || '-'}</td>
                       <td style={{ ...tdStyle, color: 'var(--text3)' }}>
                         {products.find(p => p.name === s.product || p.id === s.product)?.vendor || '-'}

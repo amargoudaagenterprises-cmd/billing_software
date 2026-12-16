@@ -61,6 +61,7 @@ export async function POST(req: NextRequest) {
     const log = await ScanLog.create({
       product: product.name,
       size: product.size || '',
+      color: product.color || '',
       type,
       qty,
       customer: customer || '-',

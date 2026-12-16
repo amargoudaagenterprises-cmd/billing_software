@@ -25,10 +25,12 @@ interface Order {
   isMonthlyPurchase?: boolean;
   isFromQuotation?: boolean;
   size?: string;
+  color?: string;
   items?: Array<{
     productId?: string;
     productName: string;
     size?: string;
+    color?: string;
     qty: number;
     price: number;
     total: number;
@@ -259,7 +261,7 @@ export default function OrdersPage() {
                     {order.items && order.items.length > 0 && (
                       <div style={{ marginTop: 4, fontSize: 12, color: 'var(--text3)' }}>
                         {order.items.map((item, idx) => (
-                          <div key={idx}>• {item.productName} {item.size ? `(${item.size})` : ''} (x{item.qty})</div>
+                          <div key={idx}>• {item.productName} {[item.color, item.size].filter(Boolean).length > 0 ? `(${[item.color, item.size].filter(Boolean).join(' · ')})` : ''} (x{item.qty})</div>
                         ))}
                       </div>
                     )}
@@ -443,6 +445,7 @@ export default function OrdersPage() {
                   ? selectedBill.items.map(item => ({
                       productName: item.productName,
                       size: item.size,
+                      color: item.color || products.find(p => (item.productId && p.id === item.productId) || p.name === item.productName)?.color || '',
                       hsn: products.find(p => (item.productId && p.id === item.productId) || p.name === item.productName)?.hsn || '-',
                       qty: item.qty,
                       rate: item.price,
@@ -451,6 +454,7 @@ export default function OrdersPage() {
                   : [{
                       productName: selectedBill.productName,
                       size: selectedBill.size,
+                      color: selectedBill.color || products.find(p => (selectedBill.productId && p.id === selectedBill.productId) || p.name === selectedBill.productName)?.color || '',
                       hsn: products.find(p => (selectedBill.productId && p.id === selectedBill.productId) || p.name === selectedBill.productName)?.hsn || '-',
                       qty: selectedBill.qty,
                       rate: selectedBill.price,

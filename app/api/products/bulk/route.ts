@@ -5,6 +5,7 @@ import { requireAuth } from '@/lib/auth';
 
 interface VariantInput {
   size?: string;
+  color?: string;
   hsn?: string;
   landingPrice: number;
   customerPrice: number;
@@ -38,6 +39,7 @@ export async function POST(req: NextRequest) {
       return {
         name: name.trim(),
         size: (v.size || '').trim(),
+        color: (v.color || '').trim(),
         hsn: (v.hsn || '').trim(),
         price: cp || lp || 0,
         landingPrice: lp,

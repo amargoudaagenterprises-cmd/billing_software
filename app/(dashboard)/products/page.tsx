@@ -29,6 +29,7 @@ function calcPpFromCp(cpStr: string) {
 
 interface SizeVariantRow {
   size: string;
+  color: string;
   hsn: string;
   landingPrice: string;
   customerPrice: string;
@@ -39,6 +40,7 @@ interface SizeVariantRow {
 
 const emptyVariant = (hsn = ''): SizeVariantRow => ({
   size: '',
+  color: '',
   hsn,
   landingPrice: '',
   customerPrice: '',
@@ -70,6 +72,7 @@ function ProductsContent() {
   const [deleteConfirm, setDeleteConfirm] = useState<Product | null>(null);
   const [editName, setEditName] = useState('');
   const [editSize, setEditSize] = useState('');
+  const [editColor, setEditColor] = useState('');
   const [editLandingPrice, setEditLandingPrice] = useState('');
   const [editCustomerPrice, setEditCustomerPrice] = useState('');
   const [editPpPrice, setEditPpPrice] = useState('');
@@ -125,6 +128,7 @@ function ProductsContent() {
     try {
       const payloadVariants = variants.map(v => ({
         size: v.size.trim(),
+        color: v.color.trim(),
         hsn: v.hsn.trim(),
         landingPrice: parseFloat(v.landingPrice) || 0,
         customerPrice: parseFloat(v.customerPrice) || 0,
@@ -166,6 +170,7 @@ function ProductsContent() {
     setEditingProduct(p);
     setEditName(p.name);
     setEditSize(p.size || '');
+    setEditColor(p.color || '');
     setEditLandingPrice(String(p.landingPrice || 0));
     setEditCustomerPrice(String(p.customerPrice || p.price || 0));
     setEditPpPrice(String(p.ppPrice || 0));
@@ -188,7 +193,8 @@ function ProductsContent() {
       parseInt(editQty) || 0,
       editVendor.trim(),
       editSize.trim(),
-      editHsn.trim()
+      editHsn.trim(),
+      editColor.trim()
     );
     setEditingProduct(null);
     showToast('Product updated successfully', 'success');
@@ -302,6 +308,15 @@ function ProductsContent() {
                     value={v.size}
                     onChange={e => updateVariant(idx, 'size', e.target.value)}
                     placeholder="e.g. 50ML, 1L"
+                    style={{ background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a' }}
+                  />
+                </Field>
+                <Field label="Color (Optional)">
+                  <Input
+                    type="text"
+                    value={v.color}
+                    onChange={e => updateVariant(idx, 'color', e.target.value)}
+                    placeholder="e.g. White"
                     style={{ background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a' }}
                   />
                 </Field>
@@ -437,13 +452,14 @@ function ProductsContent() {
           {filtered.length === 0
             ? <EmptyState message="No products found" />
             : (
-              <Table headers={['#', 'Added Date', 'Product Name', 'HSN', 'Size', 'Vendor', 'Landing Price', 'Customer Price', 'PP Price', 'MRP Price', 'Quantity', 'In-scan Qty', 'Stock', 'System Status', 'Barcode', 'Actions']}>
+              <Table headers={['#', 'Added Date', 'Product Name', 'HSN', 'Color', 'Size', 'Vendor', 'Landing Price', 'Customer Price', 'PP Price', 'MRP Price', 'Quantity', 'In-scan Qty', 'Stock', 'System Status', 'Barcode', 'Actions']}>
                 {paginatedData.map(p => (
                   <tr key={p.id}>
                     <td style={tdMonoStyle}>{p.id.slice(-6).toUpperCase()}</td>
                     <td style={tdStyle}>{p.createdAt ? new Date(p.createdAt).toLocaleDateString('en-IN') : '-'}</td>
                     <td style={{ ...tdStyle, fontWeight: 500 }}>{p.name}</td>
                     <td style={tdStyle}>{p.hsn || '-'}</td>
+                    <td style={tdStyle}>{p.color || '-'}</td>
                     <td style={tdStyle}>{p.size || '-'}</td>
                     <td style={tdStyle}>{p.vendor || '-'}</td>
                     <td style={tdMonoStyle}>₹{(p.landingPrice || 0).toLocaleString('en-IN')}</td>
@@ -522,6 +538,9 @@ function ProductsContent() {
               </Field>
               <Field label="Size">
                 <Input type="text" value={editSize} onChange={e => setEditSize(e.target.value)} />
+              </Field>
+              <Field label="Color (Optional)">
+                <Input type="text" value={editColor} onChange={e => setEditColor(e.target.value)} placeholder="e.g. White" />
               </Field>
               <Field label="Landing Price (LP ₹)">
                 <Input

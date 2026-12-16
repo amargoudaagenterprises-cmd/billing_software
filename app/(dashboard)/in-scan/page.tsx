@@ -208,12 +208,15 @@ export default function InScanPage() {
             {scanLog.length === 0
               ? <EmptyState message="No scan activity yet" />
               : (
-                <Table headers={['Date', 'Time', 'Product', 'Size', 'Vendor', 'Type', 'Qty', 'Customer']}>
+                <Table headers={['Date', 'Time', 'Product', 'Color', 'Size', 'Vendor', 'Type', 'Qty', 'Customer']}>
                   {paginatedScans.map((s, i) => (
                     <tr key={i}>
                       <td style={tdMonoStyle}>{new Date(s.time).toLocaleDateString('en-IN')}</td>
                       <td style={tdMonoStyle}>{new Date(s.time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</td>
                       <td style={{ ...tdStyle, fontWeight: 500 }}>{s.product}</td>
+                      <td style={tdStyle}>
+                        {s.color || products.find(p => (p.name === s.product || p.id === s.product) && (!s.size || p.size === s.size))?.color || '-'}
+                      </td>
                       <td style={tdStyle}>{s.size || '-'}</td>
                       <td style={{ ...tdStyle, color: 'var(--text3)' }}>
                         {products.find(p => p.name === s.product || p.id === s.product)?.vendor || '-'}
